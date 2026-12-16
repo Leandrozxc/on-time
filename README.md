@@ -53,3 +53,4 @@ node scripts/verify-rls.mjs  # Verify live 2-account RLS isolation against Supab
    - Import the repository in Vercel (Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
    - Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in **Project Settings → Environment Variables**.
    - `vercel.json` handles SPA route rewrites (`/index.html`), security headers, and `no-cache` headers for `/sw.js` and `/manifest.webmanifest`.
+   - You do not need the Vercel Supabase Marketplace integration; setting `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` manually is sufficient.
