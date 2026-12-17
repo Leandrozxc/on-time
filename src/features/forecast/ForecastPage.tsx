@@ -1,0 +1,456 @@
+import { useMemo, useState } from 'react';
+import { endOfMonth, parseISO } from 'date-fns';
+import { RotateCcw, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  analyzeHistoricalRates,
+  buildEndOfMonthProjection,
+  buildEndOfSemesterProjection,
+  buildProjectionSeries,
+  simulateScenario,
+} from '@/domain/forecast';
+import { formatHours } from '@/domain/hours';
+import { formatDisplayDate } from '@/domain/time';
+import { useDutyRecords } from '@/features/records/useDutyRecords';
+
+export function ForecastPage() {
+  const {
+    incidents,
+    overtimeEntries,
+    makeupDutyEntries,
+    userSettings,
+    effectivePolicy,
+    conversionRatio,
+    balance,
+    isLoading,
+    error,
+  } = useDutyRecords();
+
+  const [additionalLates, setAdditionalLates] = useState<string>('0');
+  const [additionalAbsences, setAdditionalAbsences] = useState<string>('0');
+  const [additionalOvertimeHours, setAdditionalOvertimeHours] = useState<string>('0');
+  const [additionalMakeupHours, setAdditionalMakeupHours] = useState<string>('0');
+
+  const rates = useMemo(
+    () =>
+      analyzeHistoricalRates({
+        incidents,
+        overtimeEntries,
+        makeupDutyEntries,
+        semesterStart: userSettings?.semester_start ?? null,
+      }),
+    [incidents, overtimeEntries, makeupDutyEntries, userSettings?.semester_start],
+  );
+
+  const endOfMonthProjection = useMemo(
+    () =>
+      buildEndOfMonthProjection({
+        currentBalance: balance,
+        rates,
+      }),
+    [balance, rates],
+  );
+
+  const endOfSemesterProjection = useMemo(
+    () =>
+      buildEndOfSemesterProjection({
+        currentBalance: balance,
+        rates,
+        semesterEndIso: userSettings?.semester_end ?? null,
+      }),
+    [balance, rates, userSettings?.semester_end],
+  );
+
+  const scenario = useMemo(
+    () =>
+      simulateScenario({
+        currentBalance: balance,
+        effectivePolicy,
+        conversionRatio,
+        scenario: {
+          additionalLates: Number(additionalLates) || 0,
+          additionalAbsences: Number(additionalAbsences) || 0,
+          additionalOvertimeHours: Number(additionalOvertimeHours) || 0,
+          additionalMakeupHours: Number(additionalMakeupHours) || 0,
+        },
+      }),
+    [
+      balance,
+      effectivePolicy,
+      conversionRatio,
+      additionalLates,
+      additionalAbsences,
+      additionalOvertimeHours,
+      additionalMakeupHours,
+    ],
+  );
+
+  const chartSeries = useMemo(() => {
+    const now = new Date();
+    const semEnd = userSettings?.semester_end ? parseISO(userSettings.semester_end) : null;
+    return buildProjectionSeries({
+      currentBalance: balance,
+      rates,
+      scenarioDeltaNet: scenario.deltaNetHours,
+      endOfMonthDate: endOfMonth(now),
+      semesterEndDate: endOfSemesterProjection ? semEnd : null,
+      referenceDate: now,
+    });
+  }, [balance, rates, scenario.deltaNetHours, userSettings?.semester_end, endOfSemesterProjection]);
+
+  function resetScenario() {
+    setAdditionalLates('0');
+    setAdditionalAbsences('0');
+    setAdditionalOvertimeHours('0');
+    setAdditionalMakeupHours('0');
+  }
+
+  const hasActiveScenario =
+    Number(additionalLates) > 0 ||
+    Number(additionalAbsences) > 0 ||
+    Number(additionalOvertimeHours) > 0 ||
+    Number(additionalMakeupHours) > 0;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Forecasting & Simulation"
+        description="Statistical projections from your historical records and what-if scenario modeling."
+      />
+
+      <Alert>
+        Projections and scenario simulations are <strong>hypothetical estimates</strong> and never
+        alter your actual recorded balances.
+      </Alert>
+
+      {error ? <Alert variant="destructive">{error.message}</Alert> : null}
+
+      {isLoading ? (
+        <section
+          aria-label="Loading forecast"
+          className="rounded-xl border border-border bg-surface p-6 text-sm text-muted-foreground"
+        >
+          Analyzing your historical records...
+        </section>
+      ) : (
+        <>
+          {/* Actual vs Projected Summary */}
+          <section aria-labelledby="projections-heading" className="space-y-3">
+            <h2 id="projections-heading" className="text-sm font-semibold text-foreground">
+              Actual vs. Projected Balance
+            </h2>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">Current Balance</span>
+                  <Badge variant="default">Actual</Badge>
+                </div>
+                <p className="text-2xl font-semibold tabular-nums text-foreground">
+                  {formatHours(balance.remainingMakeupHours)}h
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {balance.surplusCredits > 0
+                    ? `+${formatHours(balance.surplusCredits)}h surplus credit`
+                    : 'Verified from logged records'}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">End of Month</span>
+                  <Badge variant="secondary">Projected</Badge>
+                </div>
+                <p className="text-2xl font-semibold tabular-nums text-foreground">
+                  {formatHours(endOfMonthProjection.projectedRemainingHours)}h
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  By {formatDisplayDate(endOfMonthProjection.targetDateIso)} (
+                  {endOfMonthProjection.daysAhead}d)
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground">End of Semester</span>
+                  <Badge variant="secondary">Projected</Badge>
+                </div>
+                {endOfSemesterProjection ? (
+                  <>
+                    <p className="text-2xl font-semibold tabular-nums text-foreground">
+                      {formatHours(endOfSemesterProjection.projectedRemainingHours)}h
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      By {formatDisplayDate(endOfSemesterProjection.targetDateIso)} (
+                      {endOfSemesterProjection.daysAhead}d)
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+                    Set a future semester end date in{' '}
+                    <Link
+                      to="/settings"
+                      className="font-medium text-foreground underline underline-offset-4"
+                    >
+                      Settings
+                    </Link>{' '}
+                    to view end-of-semester projections.
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Chart */}
+          <section
+            aria-labelledby="projection-chart-heading"
+            className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-3 min-w-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <h2 id="projection-chart-heading" className="text-base font-semibold text-foreground">
+                  Projected Balance Trajectory
+                </h2>
+              </div>
+              <span className="text-xs text-muted-foreground">Remaining make-up hours</span>
+            </div>
+
+            <div className="h-64 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartSeries} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} />
+                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} unit="h" allowDecimals />
+                  <Tooltip
+                    formatter={(value) => [`${formatHours(Number(value ?? 0))}h`, undefined]}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Line
+                    type="monotone"
+                    dataKey="projectedRemaining"
+                    name="Baseline Projection"
+                    stroke="#0f172a"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="simulatedRemaining"
+                    name="With Scenario"
+                    stroke="#0284c7"
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    dot={{ r: 3 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          {/* Interactive Scenario Simulator */}
+          <section
+            aria-labelledby="scenario-simulator-heading"
+            className="rounded-xl border border-border bg-surface p-5 sm:p-6 space-y-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h2
+                    id="scenario-simulator-heading"
+                    className="text-base font-semibold text-foreground"
+                  >
+                    Scenario Simulator
+                  </h2>
+                  <Badge variant="outline">Hypothetical</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Test how additional lates, absences, overtime, or make-up duties affect your
+                  balance.
+                </p>
+              </div>
+
+              {hasActiveScenario ? (
+                <Button type="button" variant="outline" size="sm" onClick={resetScenario}>
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Reset</span>
+                </Button>
+              ) : null}
+            </div>
+
+            {scenario.unconfirmedLateMultiplier || scenario.unconfirmedAbsenceMultiplier ? (
+              <Alert variant="destructive">
+                Some policy multipliers (
+                {[
+                  scenario.unconfirmedLateMultiplier ? 'Late > 10m' : null,
+                  scenario.unconfirmedAbsenceMultiplier ? 'Unexcused Absence' : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                ) are unconfirmed.{' '}
+                <Link to="/settings" className="font-medium underline underline-offset-4">
+                  Configure in Settings
+                </Link>{' '}
+                to simulate those categories.
+              </Alert>
+            ) : null}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="sim-lates">
+                  Additional lates (
+                  {effectivePolicy.rules.LATE_10M.multiplierHours !== null
+                    ? `${formatHours(effectivePolicy.rules.LATE_10M.multiplierHours)}h each`
+                    : 'Unconfirmed'}
+                  )
+                </Label>
+                <Input
+                  id="sim-lates"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  disabled={scenario.unconfirmedLateMultiplier}
+                  value={additionalLates}
+                  onChange={(e) => setAdditionalLates(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="sim-absences">
+                  Additional absences (
+                  {effectivePolicy.rules.UEA.multiplierHours !== null
+                    ? `${formatHours(effectivePolicy.rules.UEA.multiplierHours)}h each`
+                    : 'Unconfirmed'}
+                  )
+                </Label>
+                <Input
+                  id="sim-absences"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  disabled={scenario.unconfirmedAbsenceMultiplier}
+                  value={additionalAbsences}
+                  onChange={(e) => setAdditionalAbsences(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="sim-overtime">
+                  Additional overtime hours ({formatHours(conversionRatio)}x credit)
+                </Label>
+                <Input
+                  id="sim-overtime"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.5"
+                  value={additionalOvertimeHours}
+                  onChange={(e) => setAdditionalOvertimeHours(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="sim-makeup">Additional completed make-up hours</Label>
+                <Input
+                  id="sim-makeup"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.5"
+                  value={additionalMakeupHours}
+                  onChange={(e) => setAdditionalMakeupHours(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-4 sm:grid-cols-2">
+              <div className="space-y-0.5">
+                <span className="block text-xs text-muted-foreground">Actual Remaining</span>
+                <span className="text-xl font-semibold tabular-nums text-foreground">
+                  {formatHours(balance.remainingMakeupHours)}h
+                </span>
+              </div>
+              <div className="space-y-0.5">
+                <span className="block text-xs text-muted-foreground">
+                  Simulated Remaining (Hypothetical)
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    data-testid="simulated-remaining-hours"
+                    className="text-xl font-semibold tabular-nums text-accent"
+                  >
+                    {formatHours(scenario.simulatedRemainingHours)}h
+                  </span>
+                  {scenario.simulatedSurplusCredits > 0 ? (
+                    <Badge variant="success">
+                      +{formatHours(scenario.simulatedSurplusCredits)}h surplus
+                    </Badge>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Transparent Forecast Assumptions */}
+          <section
+            aria-labelledby="forecast-assumptions-heading"
+            className="rounded-xl border border-border bg-surface p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="forecast-assumptions-heading"
+                className="text-sm font-semibold text-foreground"
+              >
+                Forecast Assumptions &amp; Historical Rates
+              </h2>
+              <Badge variant="outline">Confidence: {rates.dataConfidence}</Badge>
+            </div>
+
+            {rates.dataConfidence === 'none' ? (
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                No historical records logged yet. Projections default to zero daily change until you
+                record incidents, overtime, or make-up duties.
+              </p>
+            ) : (
+              <ul className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                <li>
+                  Observation window: <strong>{rates.observedDays} day(s)</strong> starting{' '}
+                  {rates.observationStartIso ? formatDisplayDate(rates.observationStartIso) : '—'}.
+                </li>
+                <li>
+                  Historical penalty rate: <strong>{formatHours(rates.weeklyPenaltyRate)}h / week</strong>.
+                </li>
+                <li>
+                  Historical credit rate (overtime + make-up):{' '}
+                  <strong>{formatHours(rates.weeklyCreditRate)}h / week</strong>.
+                </li>
+                <li>
+                  Method: Linear extrapolation from your recorded daily averages (no machine learning
+                  or unverified assumptions).
+                </li>
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

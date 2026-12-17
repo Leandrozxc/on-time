@@ -1,0 +1,76 @@
+import { Pencil, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+export interface RecordActionsProps {
+  itemLabel: string;
+  isConfirmingDelete: boolean;
+  isDeleting: boolean;
+  disabled?: boolean;
+  onEdit: () => void;
+  onRequestDelete: () => void;
+  onConfirmDelete: () => void;
+  onCancelDelete: () => void;
+}
+
+export function RecordActions({
+  itemLabel,
+  isConfirmingDelete,
+  isDeleting,
+  disabled = false,
+  onEdit,
+  onRequestDelete,
+  onConfirmDelete,
+  onCancelDelete,
+}: RecordActionsProps) {
+  if (isConfirmingDelete) {
+    return (
+      <div className="flex items-center gap-2 shrink-0">
+        <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          disabled={isDeleting}
+          onClick={onConfirmDelete}
+        >
+          {isDeleting ? 'Deleting...' : 'Confirm'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isDeleting}
+          onClick={onCancelDelete}
+        >
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        aria-label={`Edit ${itemLabel}`}
+        onClick={onEdit}
+      >
+        <Pencil className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">Edit</span>
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        aria-label={`Delete ${itemLabel}`}
+        onClick={onRequestDelete}
+      >
+        <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only text-destructive">Delete</span>
+      </Button>
+    </div>
+  );
+}
