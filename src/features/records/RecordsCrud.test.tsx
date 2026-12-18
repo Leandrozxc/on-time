@@ -181,6 +181,22 @@ describe('Phase 4 CRUD modules & live balance updates', () => {
       overtimeStore = [created, ...overtimeStore];
       return created;
     });
+    vi.mocked(overtimeService.updateOvertimeEntry).mockImplementation(async (input) => {
+      const updated: OvertimeEntry = {
+        id: input.id,
+        user_id: input.userId,
+        duty_date: input.dutyDate,
+        start_time: input.startTime ?? null,
+        end_time: input.endTime ?? null,
+        hours_rendered: input.hoursRendered,
+        credited_hours: input.creditedHours,
+        notes: input.notes ?? null,
+        created_at: '2026-12-17T00:00:00.000Z',
+        updated_at: '2026-12-17T01:00:00.000Z',
+      };
+      overtimeStore = overtimeStore.map((item) => (item.id === input.id ? updated : item));
+      return updated;
+    });
     vi.mocked(overtimeService.deleteOvertimeEntry).mockImplementation(async (_userId, id) => {
       overtimeStore = overtimeStore.filter((item) => item.id !== id);
     });
@@ -360,5 +376,169 @@ describe('Phase 4 CRUD modules & live balance updates', () => {
         /4h penalties - 1.5h overtime credits - 2h completed make-up = 0.5h remaining/i,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('preserves historical overtime credit on edit and clears mismatched times on manual hours edit', async () => {
+    overtimeStore = [
+      {
+        id: 'ot-1',
+        user_id: 'user-1',
+        duty_date: '2026-12-15',
+        start_time: null,
+        end_time: null,
+        hours_rendered: 2,
+        credited_hours: 2, // Originally logged under 1.0x ratio; current settings ratio is 1.5x
+        notes: 'Original note',
+        created_at: '2026-12-15T00:00:00.000Z',
+        updated_at: '2026-12-15T00:00:00.000Z',
+      },
+    ];
+
+    const user = userEvent.setup();
+    renderPage(<OvertimePage />);
+
+    await screen.findByText(/Original note/i);
+
+    // Edit notes without changing hours_rendered -> preserves 2h credited_hours
+    await user.click(screen.getByRole('button', { name: /edit overtime on 2026-12-15/i }));
+    expect(screen.getByText(/retaining original make-up credit:/i)).toBeInTheDocument();
+
+    const notesInput = screen.getByLabelText('Description (optional)');
+    await user.clear(notesInput);
+    await user.type(notesInput, 'Edited note');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(overtimeService.updateOvertimeEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'ot-1',
+          hoursRendered: 2,
+          creditedHours: 2,
+          notes: 'Edited note',
+        }),
+      );
+    });
+
+    // Setting start/end times then manually overriding hours clears startTime/endTime
+    const startInput = screen.getByLabelText('Start time (optional)');
+    const endInput = screen.getByLabelText('End time (optional)');
+    const hoursInput = screen.getByLabelText('Total hours rendered');
+
+    await user.type(startInput, '09:00');
+    await user.type(endInput, '11:00');
+    expect(hoursInput).toHaveValue(2);
+
+    await user.clear(hoursInput);
+    await user.type(hoursInput, '3.5');
+    expect(startInput).toHaveValue('');
+    expect(endInput).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Add overtime' }));
+
+    await waitFor(() => {
+      expect(overtimeService.createOvertimeEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          startTime: null,
+          endTime: null,
+          hoursRendered: 3.5,
+          creditedHours: 5.25,
+        }),
+      );
+    });
+  });
+
+  it('rejects overtime and make-up entries exceeding 24 hours per shift', async () => {
+    const user = userEvent.setup();
+    const overtimeView = renderPage(<OvertimePage />);
+
+    await screen.findByText('No overtime logged yet');
+    await user.type(screen.getByLabelText('Total hours rendered'), '25');
+    await user.click(screen.getByRole('button', { name: 'Add overtime' }));
+
+    expect(
+      await screen.findByText(/total hours rendered cannot exceed 24 hours per entry/i),
+    ).toBeInTheDocument();
+    expect(overtimeService.createOvertimeEntry).not.toHaveBeenCalled();
+
+    overtimeView.unmount();
+    renderPage(<MakeupPage />);
+
+    await screen.findByText('No make-up duties recorded yet');
+    await user.type(screen.getByLabelText('Hours rendered'), '25');
+    await user.click(screen.getByRole('button', { name: 'Record make-up duty' }));
+
+    expect(
+      await screen.findByText(/hours rendered cannot exceed 24 hours per session/i),
+    ).toBeInTheDocument();
+    expect(makeupService.createMakeupDutyEntry).not.toHaveBeenCalled();
+  });
+
+  it('filters incidents by category/search, clears filter, and cancels edit with Escape', async () => {
+    incidentsStore = [
+      {
+        id: 'inc-1',
+        user_id: 'user-1',
+        incident_date: '2026-12-10',
+        incident_type: 'UEA',
+        calculated_hours: 4,
+        policy_snapshot: {
+          policy_template_id: 'tpl-1',
+          policy_name: 'Provisional Standard Policy',
+          incident_type: 'UEA',
+          multiplier_hours: 4,
+          source: 'preset',
+          snapshot_at: '2026-12-10T00:00:00.000Z',
+        },
+        notes: 'Missed morning shift',
+        created_at: '2026-12-10T00:00:00.000Z',
+        updated_at: '2026-12-10T00:00:00.000Z',
+      },
+      {
+        id: 'inc-2',
+        user_id: 'user-1',
+        incident_date: '2026-12-12',
+        incident_type: 'LATE_10M',
+        calculated_hours: 2,
+        policy_snapshot: {
+          policy_template_id: 'tpl-1',
+          policy_name: 'Provisional Standard Policy',
+          incident_type: 'LATE_10M',
+          multiplier_hours: 2,
+          source: 'preset',
+          snapshot_at: '2026-12-12T00:00:00.000Z',
+        },
+        notes: 'Traffic delay',
+        created_at: '2026-12-12T00:00:00.000Z',
+        updated_at: '2026-12-12T00:00:00.000Z',
+      },
+    ];
+
+    const user = userEvent.setup();
+    renderPage(<IncidentsPage />);
+
+    expect(await screen.findByText(/Missed morning shift/i)).toBeInTheDocument();
+    expect(screen.getByText(/Traffic delay/i)).toBeInTheDocument();
+
+    // Filter by category
+    await user.selectOptions(screen.getByLabelText('Filter incidents by category'), 'LATE_10M');
+    expect(screen.queryByText(/Missed morning shift/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Traffic delay/i)).toBeInTheDocument();
+
+    // Combine with unmatched search -> No matching records -> Clear filter restores all
+    await user.type(screen.getByLabelText('Search incidents'), 'nonexistent');
+    expect(screen.getByText('No matching records')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filter' }));
+
+    expect(screen.getByText(/Missed morning shift/i)).toBeInTheDocument();
+    expect(screen.getByText(/Traffic delay/i)).toBeInTheDocument();
+
+    // Enter edit mode and cancel with Escape inside the form
+    await user.click(screen.getByRole('button', { name: /edit unexcused absence on 2026-12-10/i }));
+    expect(screen.getByRole('heading', { name: 'Edit Incident' })).toBeInTheDocument();
+    expect(screen.getByText('Editing')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('heading', { name: 'Log an Incident' })).toBeInTheDocument();
+    expect(screen.queryByText('Editing')).not.toBeInTheDocument();
   });
 });

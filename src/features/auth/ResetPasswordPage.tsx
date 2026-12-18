@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import {
@@ -19,6 +19,15 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [updated, setUpdated] = useState(false);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   const {
     register,
@@ -37,7 +46,7 @@ export function ResetPasswordPage() {
     try {
       await updatePassword(values.password);
       setUpdated(true);
-      setTimeout(() => {
+      redirectTimerRef.current = window.setTimeout(() => {
         navigate('/', { replace: true });
       }, 1200);
     } catch (err) {
@@ -48,7 +57,7 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout
       title="Set a new password"
-      subtitle="Choose a strong password for your on time account."
+      subtitle="Choose a strong password for your On-Time account."
       footer={
         <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
           Back to Sign in
@@ -62,16 +71,15 @@ export function ResetPasswordPage() {
           Recovery session is missing or expired. Request a new password reset link.
         </Alert>
       ) : updated ? (
-        <Alert variant="success">Password updated. Redirecting to on time...</Alert>
+        <Alert variant="success">Password updated. Redirecting to On-Time...</Alert>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           {serverError ? <Alert variant="destructive">{serverError}</Alert> : null}
 
           <div className="space-y-1.5">
             <Label htmlFor="reset-password">New password</Label>
-            <Input
+            <PasswordInput
               id="reset-password"
-              type="password"
               autoComplete="new-password"
               placeholder="At least 8 characters"
               aria-invalid={Boolean(errors.password)}
@@ -84,9 +92,8 @@ export function ResetPasswordPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reset-confirm-password">Confirm new password</Label>
-            <Input
+            <PasswordInput
               id="reset-confirm-password"
-              type="password"
               autoComplete="new-password"
               placeholder="Re-enter your new password"
               aria-invalid={Boolean(errors.confirmPassword)}

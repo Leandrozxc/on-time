@@ -7,9 +7,9 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: 'border-border bg-muted text-foreground',
-        destructive: 'border-red-200 bg-red-50 text-red-800',
-        success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        default: 'border-border bg-muted/70 text-foreground',
+        destructive: 'border-destructive-border bg-destructive-surface text-destructive',
+        success: 'border-success-border bg-success-surface text-success',
       },
     },
     defaultVariants: {

@@ -9,7 +9,7 @@ test.describe('DutyTrack E2E (360px Mobile Viewport)', () => {
   }) => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: 'Sign in to on time' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to On-Time' })).toBeVisible();
 
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(360);
@@ -19,7 +19,7 @@ test.describe('DutyTrack E2E (360px Mobile Viewport)', () => {
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);
     const manifest = (await manifestRes.json()) as { name?: string; display?: string };
-    expect(manifest.name).toBe('on time');
+    expect(manifest.name).toBe('On-Time');
     expect(manifest.display).toBe('standalone');
 
     expect((await request.get('/icons/icon-192.png')).status()).toBe(200);
@@ -30,7 +30,7 @@ test.describe('DutyTrack E2E (360px Mobile Viewport)', () => {
   test('authenticates, navigates all mobile views cleanly, and signs out', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Email').fill(TEST_EMAIL);
-    await page.getByLabel('Password').fill(TEST_PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page).toHaveURL(/\/$/);
@@ -43,28 +43,26 @@ test.describe('DutyTrack E2E (360px Mobile Viewport)', () => {
     const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
 
     await mobileNav.getByRole('link', { name: 'Incidents' }).click();
-    await expect(page.getByRole('heading', { name: 'Lates & Absences' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Incidents', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
 
     await mobileNav.getByRole('link', { name: 'Overtime' }).click();
-    await expect(page.getByRole('heading', { name: 'Overtime Tracker' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Overtime', exact: true })).toBeVisible();
 
     await mobileNav.getByRole('link', { name: 'Make-Up' }).click();
-    await expect(page.getByRole('heading', { name: 'Completed Make-Up Duties' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make-Up Duty', exact: true })).toBeVisible();
 
     await mobileNav.getByRole('link', { name: 'Forecast' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Forecasting & Simulation' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Forecast', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
 
     // Mobile top header Settings link
     await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Student Profile' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Policy & Calculation Rules' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

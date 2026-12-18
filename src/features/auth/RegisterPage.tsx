@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { registerSchema, type RegisterFormValues } from '@/features/auth/schemas';
@@ -57,8 +58,8 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="OT OT, there's never much love when we go OT..."
+      title="Create your On-Time account"
+      subtitle="Track attendance obligations, overtime credits, and make-up hours."
       footer={
         <>
           Already have an account?{' '}
@@ -116,9 +117,8 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="register-password">Password</Label>
-            <Input
+            <PasswordInput
               id="register-password"
-              type="password"
               autoComplete="new-password"
               placeholder="At least 8 characters"
               aria-invalid={Boolean(errors.password)}
@@ -131,9 +131,8 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="register-confirm-password">Confirm password</Label>
-            <Input
+            <PasswordInput
               id="register-confirm-password"
-              type="password"
               autoComplete="new-password"
               placeholder="Re-enter your password"
               aria-invalid={Boolean(errors.confirmPassword)}

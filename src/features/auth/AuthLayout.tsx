@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Clock3 } from 'lucide-react';
+import { BrandMark } from '@/components/layout/BrandMark';
 
 export interface AuthLayoutProps {
   title: string;
@@ -12,10 +12,8 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col justify-center px-4 py-8">
       <div className="mx-auto w-full max-w-sm space-y-6">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Clock3 className="h-5 w-5" aria-hidden="true" />
-          </div>
+        <div className="flex flex-col items-center text-center space-y-3">
+          <BrandMark variant="lockup" className="h-20 w-auto" />
           <div className="space-y-1">
             <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
             <p className="text-sm text-muted-foreground">{subtitle}</p>

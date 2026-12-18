@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, isValid, parseISO } from 'date-fns';
+import { differenceInCalendarDays, isValid, parseISO, startOfDay } from 'date-fns';
 import { formatHours, roundHours } from '@/domain/hours';
 import { INCIDENT_CATEGORY_META } from '@/domain/policy';
 import type { Incident, MakeupDutyEntry, OvertimeEntry } from '@/types/database';
@@ -89,6 +89,27 @@ export interface ObligationPace {
   daysRemaining: number;
   weeksRemaining: number;
   hoursPerWeek: number;
+}
+
+export type SemesterDeadlineStatus = 'unset' | 'future' | 'today' | 'past';
+
+export function getSemesterDeadlineStatus(
+  semesterEndIso: string | null | undefined,
+  referenceDate: Date = new Date(),
+): SemesterDeadlineStatus {
+  if (!semesterEndIso) {
+    return 'unset';
+  }
+
+  const end = parseISO(semesterEndIso);
+  if (!isValid(end)) {
+    return 'unset';
+  }
+
+  const daysRemaining = differenceInCalendarDays(startOfDay(end), startOfDay(referenceDate));
+  if (daysRemaining > 0) return 'future';
+  if (daysRemaining === 0) return 'today';
+  return 'past';
 }
 
 export function calculateObligationPace(

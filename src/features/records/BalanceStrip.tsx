@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { BalanceBreakdown } from '@/domain/calculator';
 import { formatHours } from '@/domain/hours';
 
@@ -12,9 +13,18 @@ export function BalanceStrip({ balance, isLoading = false }: BalanceStripProps) 
     return (
       <section
         aria-label="Current duty balance"
-        className="rounded-xl border border-border bg-surface p-4"
+        className="rounded-xl border border-border bg-surface p-4 space-y-3"
       >
-        <p className="text-sm text-muted-foreground">Calculating current duty balance...</p>
+        <span className="sr-only">Calculating current duty balance...</span>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div key={idx} className="space-y-1.5">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-6 w-14" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-3 w-2/3" />
       </section>
     );
   }

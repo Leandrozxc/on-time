@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   analyzeHistoricalRates,
   buildEndOfMonthProjection,
@@ -130,7 +131,7 @@ export function ForecastPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Forecasting & Simulation"
+        title="Forecast"
         description="Statistical projections from your historical records and what-if scenario modeling."
       />
 
@@ -142,11 +143,21 @@ export function ForecastPage() {
       {error ? <Alert variant="destructive">{error.message}</Alert> : null}
 
       {isLoading ? (
-        <section
-          aria-label="Loading forecast"
-          className="rounded-xl border border-border bg-surface p-6 text-sm text-muted-foreground"
-        >
-          Analyzing your historical records...
+        <section aria-label="Loading forecast" className="space-y-6">
+          <span className="sr-only">Analyzing your historical records...</span>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="rounded-xl border border-border bg-surface p-4 space-y-2.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-8 w-16" />
+                <Skeleton className="h-3 w-36" />
+              </div>
+            ))}
+          </div>
+          <div className="rounded-xl border border-border bg-surface p-6 space-y-4">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-56 w-full" />
+          </div>
         </section>
       ) : (
         <>
@@ -156,7 +167,7 @@ export function ForecastPage() {
               Actual vs. Projected Balance
             </h2>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">Current Balance</span>
@@ -233,12 +244,27 @@ export function ForecastPage() {
             </div>
 
             <div className="h-64 w-full min-w-0">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                initialDimension={{ width: 480, height: 256 }}
+              >
                 <LineChart data={chartSeries} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} />
-                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} unit="h" allowDecimals />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                    unit="h"
+                    allowDecimals
+                  />
                   <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--border)',
+                      borderRadius: '0.5rem',
+                      fontSize: '12px',
+                    }}
                     formatter={(value) => [`${formatHours(Number(value ?? 0))}h`, undefined]}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
@@ -246,7 +272,7 @@ export function ForecastPage() {
                     type="monotone"
                     dataKey="projectedRemaining"
                     name="Baseline Projection"
-                    stroke="#0f172a"
+                    stroke="var(--primary)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
                   />
@@ -254,7 +280,7 @@ export function ForecastPage() {
                     type="monotone"
                     dataKey="simulatedRemaining"
                     name="With Scenario"
-                    stroke="#0284c7"
+                    stroke="var(--accent)"
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={{ r: 3 }}

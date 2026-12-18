@@ -1,22 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f7f6f3;
+  --foreground: #171717;
   --surface: #ffffff;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --border: #e2e8f0;
-  --primary: #0f172a;
-  --primary-foreground: #f8fafc;
-  --accent: #0284c7;
+  --muted: #f0eee9;
+  --muted-foreground: #5c5b57;
+  --border: #e4e1da;
+  --border-strong: #d1cdc4;
+  --primary: #171717;
+  --primary-foreground: #fafaf8;
+  --secondary: #efece6;
+  --accent: #1d5b79;
   --accent-foreground: #ffffff;
-  --destructive: #dc2626;
+  --accent-soft: #eaf2f6;
+  --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --success: #16a34a;
+  --destructive-surface: #fef2f2;
+  --destructive-border: #f6c8c8;
+  --success: #157347;
   --success-foreground: #ffffff;
-  --warning: #d97706;
+  --success-surface: #ecf7f1;
+  --success-border: #bbe3ce;
+  --warning: #a15c07;
   --warning-foreground: #ffffff;
+  --warning-surface: #fef6e7;
+  --warning-border: #f3d8a4;
   --radius: 0.75rem;
 }
 
@@ -27,16 +36,25 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-destructive-border: var(--destructive-border);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-surface: var(--success-surface);
+  --color-success-border: var(--success-border);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-border: var(--warning-border);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -46,7 +64,6 @@
 @layer base {
   html,
   body {
-    min-width: 360px;
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);

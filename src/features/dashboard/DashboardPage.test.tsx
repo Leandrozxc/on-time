@@ -210,4 +210,45 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('Surplus Credit')).toBeInTheDocument();
     expect(screen.getByText('+1.5h surplus credit')).toBeInTheDocument();
   });
+
+  it('shows accurate messaging when semester end date has already passed', async () => {
+    vi.mocked(policyService.getUserSettings).mockResolvedValue({
+      id: 'set-1',
+      user_id: 'user-1',
+      selected_policy_id: null,
+      custom_multipliers: {},
+      overtime_conversion_ratio: 1,
+      semester_start: '2026-01-10',
+      semester_end: '2026-05-15',
+      created_at: '2026-01-10T00:00:00.000Z',
+      updated_at: '2026-01-10T00:00:00.000Z',
+    });
+
+    vi.mocked(incidentService.listIncidents).mockResolvedValue([
+      {
+        id: 'inc-1',
+        user_id: 'user-1',
+        incident_date: '2026-04-01',
+        incident_type: 'UEA',
+        calculated_hours: 4,
+        policy_snapshot: {
+          policy_template_id: null,
+          policy_name: 'Standard',
+          incident_type: 'UEA',
+          multiplier_hours: 4,
+          source: 'preset',
+          snapshot_at: '2026-04-01T00:00:00.000Z',
+        },
+        notes: null,
+        created_at: '2026-04-01T08:00:00.000Z',
+        updated_at: '2026-04-01T08:00:00.000Z',
+      },
+    ]);
+
+    renderDashboard();
+
+    expect(
+      await screen.findByText(/your semester end date \(May 15, 2026\) has passed with 4h remaining/i),
+    ).toBeInTheDocument();
+  });
 });

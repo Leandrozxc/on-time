@@ -6,9 +6,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/features/auth/AuthContext';
 import { IncidentsPage } from '@/features/incidents/IncidentsPage';
+import { MakeupPage } from '@/features/makeup/MakeupPage';
+import { OfflineSyncSection } from '@/features/offline/OfflineSyncSection';
 import { SyncProvider } from '@/features/offline/SyncContext';
 import { SyncStatusBanner } from '@/features/offline/SyncStatusBanner';
 import { saveRecordsCache } from '@/lib/offlineCache';
+import { enqueueOfflineItem } from '@/lib/offlineQueue';
 import * as incidentService from '@/services/incidents';
 import * as makeupService from '@/services/makeup';
 import * as overtimeService from '@/services/overtime';
@@ -27,6 +30,9 @@ vi.mock('@/services/overtime', () => ({
 
 vi.mock('@/services/makeup', () => ({
   listMakeupDutyEntries: vi.fn(),
+  createMakeupDutyEntry: vi.fn(),
+  updateMakeupDutyEntry: vi.fn(),
+  deleteMakeupDutyEntry: vi.fn(),
 }));
 
 vi.mock('@/services/policies', () => ({
@@ -160,6 +166,7 @@ describe('Offline viewing, queueing, and reconnection sync', () => {
     expect(await screen.findByText(/saved locally \(offline\)/i)).toBeInTheDocument();
     expect(screen.queryByText('Incident logged.')).not.toBeInTheDocument();
     expect(screen.getByText(/1 local entry\(s\) queued to sync/i)).toBeInTheDocument();
+    expect(screen.getByText('Pending sync')).toBeInTheDocument();
     expect(incidentService.createIncident).not.toHaveBeenCalled();
 
     // Simulate reconnection
@@ -227,6 +234,103 @@ describe('Offline viewing, queueing, and reconnection sync', () => {
     await waitFor(() => {
       expect(incidentService.createIncident).toHaveBeenCalledTimes(2);
       expect(screen.queryByText(/failed to sync/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('triggers duplicate-crediting check on MakeupPage when overtime is queued offline on same date', async () => {
+    enqueueOfflineItem(mockUser.id, {
+      kind: 'overtime',
+      payload: {
+        dutyDate: '2026-12-17',
+        hoursRendered: 2,
+        creditedHours: 2,
+        notes: 'Offline OT',
+      },
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const authValue: AuthContextValue = {
+      user: mockUser,
+      session: null,
+      loading: false,
+      isPasswordRecovery: false,
+      signOut: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={authValue}>
+          <SyncProvider>
+            <MemoryRouter>
+              <MakeupPage />
+            </MemoryRouter>
+          </SyncProvider>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    const dateInput = await screen.findByLabelText('Date completed');
+    await user.clear(dateInput);
+    await user.type(dateInput, '2026-12-17');
+
+    expect(await screen.findByText(/duplicate-crediting check/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 overtime entry \(2h\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record make-up duty' })).toBeDisabled();
+  });
+
+  it('requires two-step confirmation before discarding a queued offline entry', async () => {
+    enqueueOfflineItem(mockUser.id, {
+      kind: 'incident',
+      payload: {
+        incidentDate: '2026-12-17',
+        incidentType: 'UEA',
+        calculatedHours: 4,
+        policySnapshot: {
+          policy_template_id: 'tpl-1',
+          policy_name: 'Provisional Standard Policy',
+          incident_type: 'UEA',
+          multiplier_hours: 4,
+          source: 'preset',
+          snapshot_at: '2026-12-17T00:00:00.000Z',
+        },
+        notes: 'Queued offline item',
+      },
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const authValue: AuthContextValue = {
+      user: mockUser,
+      session: null,
+      loading: false,
+      isPasswordRecovery: false,
+      signOut: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider value={authValue}>
+          <SyncProvider>
+            <OfflineSyncSection />
+          </SyncProvider>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText(/Incident \(UEA\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Discard queued incident' }));
+
+    // Item must still be present until confirmed
+    expect(screen.getByText(/Incident \(UEA\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirm discard queued incident' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Incident \(UEA\)/i)).not.toBeInTheDocument();
     });
   });
 });

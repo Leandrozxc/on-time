@@ -54,7 +54,7 @@ describe('AppShell and routing', () => {
 
     const incidentsLinks = screen.getAllByRole('link', { name: /incidents/i });
     await user.click(incidentsLinks[0]);
-    expect(screen.getByRole('heading', { name: 'Lates & Absences' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
 
     const settingsLinks = screen.getAllByRole('link', { name: /settings/i });
     await user.click(settingsLinks[0]);

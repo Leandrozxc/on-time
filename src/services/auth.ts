@@ -25,10 +25,16 @@ function requireClient() {
   return supabase;
 }
 
+function buildAuthRedirectUrl(path: string): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const baseUrl = import.meta.env.BASE_URL || '/';
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  return new URL(path.replace(/^\//, ''), `${window.location.origin}${normalizedBase}`).toString();
+}
+
 export async function signUp(input: SignUpInput): Promise<AuthActionResult> {
   const client = requireClient();
-  const redirectTo =
-    typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+  const redirectTo = buildAuthRedirectUrl('login');
 
   const { data, error } = await client.auth.signUp({
     email: input.email.trim(),
@@ -80,8 +86,7 @@ export async function signOut(): Promise<void> {
 
 export async function requestPasswordReset(email: string): Promise<void> {
   const client = requireClient();
-  const redirectTo =
-    typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+  const redirectTo = buildAuthRedirectUrl('reset-password');
 
   const { error } = await client.auth.resetPasswordForEmail(email.trim(), {
     redirectTo,
