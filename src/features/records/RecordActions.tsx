@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -22,6 +23,19 @@ export function RecordActions({
   onConfirmDelete,
   onCancelDelete,
 }: RecordActionsProps) {
+  useEffect(() => {
+    if (!isConfirmingDelete) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onCancelDelete();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isConfirmingDelete, onCancelDelete]);
+
   if (isConfirmingDelete) {
     return (
       <div className="flex items-center gap-2 shrink-0">

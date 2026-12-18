@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildActivityFeed, calculateObligationPace } from '@/domain/activity';
+import {
+  buildActivityFeed,
+  calculateObligationPace,
+  getSemesterDeadlineStatus,
+} from '@/domain/activity';
 import type { Incident, MakeupDutyEntry, OvertimeEntry } from '@/types/database';
 
 const incidentA: Incident = {
@@ -83,5 +87,17 @@ describe('calculateObligationPace', () => {
     expect(calculateObligationPace(0, '2026-12-31', new Date('2026-12-17T10:00:00Z'))).toBeNull();
     expect(calculateObligationPace(4, '2026-12-10', new Date('2026-12-17T10:00:00Z'))).toBeNull();
     expect(calculateObligationPace(4, null, new Date('2026-12-17T10:00:00Z'))).toBeNull();
+  });
+});
+
+describe('getSemesterDeadlineStatus', () => {
+  const ref = new Date('2026-12-17T10:00:00Z');
+
+  it('distinguishes unset, future, today, and past semester end dates', () => {
+    expect(getSemesterDeadlineStatus(null, ref)).toBe('unset');
+    expect(getSemesterDeadlineStatus('', ref)).toBe('unset');
+    expect(getSemesterDeadlineStatus('2026-12-25', ref)).toBe('future');
+    expect(getSemesterDeadlineStatus('2026-12-17', ref)).toBe('today');
+    expect(getSemesterDeadlineStatus('2026-12-10', ref)).toBe('past');
   });
 });

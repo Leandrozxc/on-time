@@ -1,11 +1,16 @@
 import type { User } from '@supabase/supabase-js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '@/app/router';
-import { AuthContext, type AuthContextValue } from '@/features/auth/AuthContext';
+import {
+  AuthContext,
+  AuthProvider,
+  useAuth,
+  type AuthContextValue,
+} from '@/features/auth/AuthContext';
 
 function renderWithAuth(initialEntry: string, authOverrides: Partial<AuthContextValue> = {}) {
   const queryClient = new QueryClient({
@@ -37,7 +42,7 @@ function renderWithAuth(initialEntry: string, authOverrides: Partial<AuthContext
 describe('Auth routes and guards', () => {
   it('redirects unauthenticated users from protected routes to /login', () => {
     renderWithAuth('/');
-    expect(screen.getByRole('heading', { name: 'Sign in to on time' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in to On-Time' })).toBeInTheDocument();
   });
 
   it('shows validation errors on empty login submission', async () => {
@@ -83,5 +88,37 @@ describe('Auth routes and guards', () => {
     expect(screen.getByRole('heading', { name: 'Student Profile' })).toBeInTheDocument();
     expect(screen.getAllByText('student@university.edu').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole('button', { name: /sign out/i }).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('clears cached QueryClient data when signing out through AuthProvider', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    queryClient.setQueryData(['incidents', 'user-1'], [{ id: 'inc-1' }]);
+
+    function SignOutTrigger() {
+      const { signOut } = useAuth();
+      return (
+        <button type="button" onClick={() => void signOut()}>
+          Trigger sign out
+        </button>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <SignOutTrigger />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(queryClient.getQueryData(['incidents', 'user-1'])).toEqual([{ id: 'inc-1' }]);
+    await user.click(screen.getByRole('button', { name: 'Trigger sign out' }));
+
+    await waitFor(() => {
+      expect(queryClient.getQueryData(['incidents', 'user-1'])).toBeUndefined();
+    });
   });
 });

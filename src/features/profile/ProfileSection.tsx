@@ -7,12 +7,15 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { useAuth } from '@/features/auth/AuthContext';
 import { profileSchema, type ProfileFormValues } from '@/features/auth/schemas';
+import { useSync } from '@/features/offline/SyncContext';
 import { getProfile, listDepartments, updateProfile } from '@/services/profile';
 
 export function ProfileSection() {
   const { user, signOut } = useAuth();
+  const { isOnline } = useSync();
   const queryClient = useQueryClient();
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -152,9 +155,8 @@ export function ProfileSection() {
 
           <div className="space-y-1.5">
             <Label htmlFor="profile-department">Department</Label>
-            <select
+            <Select
               id="profile-department"
-              className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:text-sm"
               disabled={departmentsQuery.isLoading}
               {...register('departmentId')}
             >
@@ -164,11 +166,17 @@ export function ProfileSection() {
                   {dept.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
+          {!isOnline ? (
+            <p className="text-xs text-muted-foreground">
+              You are offline. Reconnect to save changes.
+            </p>
+          ) : null}
+
           <div className="flex justify-end">
-            <Button type="submit" disabled={mutation.isPending || !isDirty}>
+            <Button type="submit" disabled={!isOnline || mutation.isPending || !isDirty}>
               {mutation.isPending ? 'Saving...' : 'Save profile'}
             </Button>
           </div>

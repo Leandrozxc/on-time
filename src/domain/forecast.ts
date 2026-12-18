@@ -46,8 +46,24 @@ export function analyzeHistoricalRates({
   referenceDate = new Date(),
 }: AnalyzeHistoricalRatesInput): HistoricalRates {
   const refDay = startOfDay(referenceDate);
+
+  const historicalIncidents = incidents.filter((i) => {
+    const d = parseValidDate(i.incident_date);
+    return d !== null && d <= refDay;
+  });
+  const historicalOvertime = overtimeEntries.filter((o) => {
+    const d = parseValidDate(o.duty_date);
+    return d !== null && d <= refDay;
+  });
+  const historicalMakeup = makeupDutyEntries.filter((m) => {
+    const d = parseValidDate(m.duty_date);
+    return d !== null && d <= refDay;
+  });
+
   const hasAnyRecords =
-    incidents.length > 0 || overtimeEntries.length > 0 || makeupDutyEntries.length > 0;
+    historicalIncidents.length > 0 ||
+    historicalOvertime.length > 0 ||
+    historicalMakeup.length > 0;
 
   if (!hasAnyRecords) {
     return {
@@ -63,9 +79,9 @@ export function analyzeHistoricalRates({
 
   let earliest: Date | null = null;
   const candidateDates: Array<string> = [
-    ...incidents.map((i) => i.incident_date),
-    ...overtimeEntries.map((o) => o.duty_date),
-    ...makeupDutyEntries.map((m) => m.duty_date),
+    ...historicalIncidents.map((i) => i.incident_date),
+    ...historicalOvertime.map((o) => o.duty_date),
+    ...historicalMakeup.map((m) => m.duty_date),
   ];
 
   for (const iso of candidateDates) {
@@ -83,10 +99,10 @@ export function analyzeHistoricalRates({
   const startDay = earliest ?? refDay;
   const observedDays = Math.max(1, differenceInCalendarDays(refDay, startDay) + 1);
 
-  const totalPenalties = sumHours(incidents.map((i) => i.calculated_hours));
+  const totalPenalties = sumHours(historicalIncidents.map((i) => i.calculated_hours));
   const totalCredits = sumHours([
-    ...overtimeEntries.map((o) => o.credited_hours),
-    ...makeupDutyEntries.map((m) => m.hours_rendered),
+    ...historicalOvertime.map((o) => o.credited_hours),
+    ...historicalMakeup.map((m) => m.hours_rendered),
   ]);
 
   const rawDailyPenalty = totalPenalties / observedDays;
@@ -242,10 +258,10 @@ export function simulateScenario({
     absenceRule.source === 'unconfirmed' || absenceRule.multiplierHours === null;
 
   const safeLates = Number.isFinite(scenario.additionalLates)
-    ? Math.max(0, scenario.additionalLates)
+    ? Math.floor(Math.max(0, scenario.additionalLates))
     : 0;
   const safeAbsences = Number.isFinite(scenario.additionalAbsences)
-    ? Math.max(0, scenario.additionalAbsences)
+    ? Math.floor(Math.max(0, scenario.additionalAbsences))
     : 0;
   const safeOt = Number.isFinite(scenario.additionalOvertimeHours)
     ? Math.max(0, scenario.additionalOvertimeHours)
@@ -330,6 +346,11 @@ export function buildProjectionSeries({
     if (semDay > refDay && differenceInCalendarDays(semDay, eomDay) !== 0) {
       milestones.push({ label: 'End of Semester', date: semDay });
     }
+  }
+
+  if (milestones.length === 1) {
+    const fallbackDate = addDays(refDay, 30);
+    milestones.push({ label: format(fallbackDate, 'MMM d'), date: fallbackDate });
   }
 
   milestones.sort((a, b) => a.date.getTime() - b.date.getTime());

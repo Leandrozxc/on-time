@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { formatHours } from '@/domain/hours';
 import {
@@ -14,6 +15,7 @@ import {
   resolveEffectivePolicy,
 } from '@/domain/policy';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useSync } from '@/features/offline/SyncContext';
 import {
   getUserSettings,
   listPolicyTemplatesWithRules,
@@ -51,6 +53,7 @@ function parseCustomMultiplierInputs(
 
 export function PolicySettingsSection() {
   const { user } = useAuth();
+  const { isOnline } = useSync();
   const queryClient = useQueryClient();
 
   const [selectedPolicyId, setSelectedPolicyId] = useState<string>('');
@@ -63,6 +66,10 @@ export function PolicySettingsSection() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [confirmRecalculate, setConfirmRecalculate] = useState(false);
   const [recalcResult, setRecalcResult] = useState<RecalculateUserIncidentsResult | null>(null);
+
+  const hydratedSettingsRef = useRef<unknown>(undefined);
+  const hydratedEmptyRef = useRef(false);
+  const [initialDefaultPolicyId, setInitialDefaultPolicyId] = useState<string>('');
 
   const templatesQuery = useQuery({
     queryKey: ['policy-templates'],
@@ -80,24 +87,36 @@ export function PolicySettingsSection() {
     const templates = templatesQuery.data ?? [];
     const settings = settingsQuery.data;
 
-    if (!settings && templates.length > 0 && !selectedPolicyId) {
-      setSelectedPolicyId(templates[0].id);
+    if (settings === undefined) {
       return;
     }
 
-    if (settings) {
-      setSelectedPolicyId(settings.selected_policy_id ?? templates[0]?.id ?? '');
-      const nextInputs: CustomMultiplierInputs = { ...EMPTY_MULTIPLIER_INPUTS };
-      for (const type of INCIDENT_TYPE_LIST) {
-        const val = settings.custom_multipliers?.[type];
-        nextInputs[type] = typeof val === 'number' && Number.isFinite(val) ? String(val) : '';
+    if (settings === null) {
+      if (!hydratedEmptyRef.current && templates.length > 0) {
+        const defaultId = templates[0].id;
+        setSelectedPolicyId(defaultId);
+        setInitialDefaultPolicyId(defaultId);
+        hydratedEmptyRef.current = true;
       }
-      setMultiplierInputs(nextInputs);
-      setConversionRatioInput(String(settings.overtime_conversion_ratio ?? 1));
-      setSemesterStart(settings.semester_start ?? '');
-      setSemesterEnd(settings.semester_end ?? '');
+      return;
     }
-  }, [settingsQuery.data, templatesQuery.data, selectedPolicyId]);
+
+    if (hydratedSettingsRef.current === settings) {
+      return;
+    }
+    hydratedSettingsRef.current = settings;
+
+    setSelectedPolicyId(settings.selected_policy_id ?? '');
+    const nextInputs: CustomMultiplierInputs = { ...EMPTY_MULTIPLIER_INPUTS };
+    for (const type of INCIDENT_TYPE_LIST) {
+      const val = settings.custom_multipliers?.[type];
+      nextInputs[type] = typeof val === 'number' && Number.isFinite(val) ? String(val) : '';
+    }
+    setMultiplierInputs(nextInputs);
+    setConversionRatioInput(String(settings.overtime_conversion_ratio ?? 1));
+    setSemesterStart(settings.semester_start ?? '');
+    setSemesterEnd(settings.semester_end ?? '');
+  }, [settingsQuery.data, templatesQuery.data]);
 
   const activeTemplate = useMemo(() => {
     const templates = templatesQuery.data ?? [];
@@ -108,6 +127,41 @@ export function PolicySettingsSection() {
     () => parseCustomMultiplierInputs(multiplierInputs),
     [multiplierInputs],
   );
+
+  const isDirty = useMemo(() => {
+    const settings = settingsQuery.data;
+    if (settings === undefined) return false;
+
+    const baselinePolicyId = settings ? (settings.selected_policy_id ?? '') : initialDefaultPolicyId;
+    if (selectedPolicyId !== baselinePolicyId) return true;
+
+    for (const type of INCIDENT_TYPE_LIST) {
+      const raw = multiplierInputs[type].trim();
+      const savedVal = settings?.custom_multipliers?.[type];
+      const hasSaved = typeof savedVal === 'number' && Number.isFinite(savedVal);
+      if (raw === '' && !hasSaved) continue;
+      if (raw === '' || !hasSaved) return true;
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed) || parsed !== savedVal) return true;
+    }
+
+    const savedRatio = settings?.overtime_conversion_ratio ?? 1;
+    const parsedRatioVal = Number(conversionRatioInput);
+    if (!Number.isFinite(parsedRatioVal) || parsedRatioVal !== savedRatio) return true;
+
+    if (semesterStart !== (settings?.semester_start ?? '')) return true;
+    if (semesterEnd !== (settings?.semester_end ?? '')) return true;
+
+    return false;
+  }, [
+    settingsQuery.data,
+    initialDefaultPolicyId,
+    selectedPolicyId,
+    multiplierInputs,
+    conversionRatioInput,
+    semesterStart,
+    semesterEnd,
+  ]);
 
   const effectivePolicy = useMemo(
     () =>
@@ -159,9 +213,9 @@ export function PolicySettingsSection() {
       const raw = multiplierInputs[type].trim();
       if (raw !== '') {
         const parsed = Number(raw);
-        if (!Number.isFinite(parsed) || parsed < 0) {
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
           setValidationError(
-            `Multiplier for "${INCIDENT_CATEGORY_META[type].shortLabel}" must be 0 or greater.`,
+            `Multiplier for "${INCIDENT_CATEGORY_META[type].shortLabel}" must be between 0 and 100 hours.`,
           );
           return;
         }
@@ -169,8 +223,8 @@ export function PolicySettingsSection() {
     }
 
     const ratio = Number(conversionRatioInput);
-    if (!Number.isFinite(ratio) || ratio <= 0) {
-      setValidationError('Overtime conversion ratio must be greater than 0.');
+    if (!Number.isFinite(ratio) || ratio <= 0 || ratio > 10) {
+      setValidationError('Overtime conversion ratio must be between 0.01 and 10.');
       return;
     }
 
@@ -245,14 +299,13 @@ export function PolicySettingsSection() {
         <form onSubmit={handleSave} className="space-y-5" noValidate>
           <div className="space-y-1.5">
             <Label htmlFor="policy-template-select">Department preset</Label>
-            <select
+            <Select
               id="policy-template-select"
               value={selectedPolicyId}
               onChange={(e) => {
                 setSelectedPolicyId(e.target.value);
                 setSaveSuccess(false);
               }}
-              className="flex h-11 w-full rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 sm:h-10 sm:text-sm"
             >
               <option value="">No preset (custom only)</option>
               {(templatesQuery.data ?? []).map((tpl) => (
@@ -260,7 +313,7 @@ export function PolicySettingsSection() {
                   {tpl.department_name ? `${tpl.department_name} — ${tpl.name}` : tpl.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="space-y-3">
@@ -309,6 +362,7 @@ export function PolicySettingsSection() {
                         type="number"
                         inputMode="decimal"
                         min="0"
+                        max="100"
                         step="0.25"
                         placeholder={
                           effective.presetHours !== null
@@ -332,7 +386,7 @@ export function PolicySettingsSection() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="overtime-conversion-ratio">Overtime conversion ratio</Label>
               <Input
@@ -340,6 +394,7 @@ export function PolicySettingsSection() {
                 type="number"
                 inputMode="decimal"
                 min="0.01"
+                max="10"
                 step="0.05"
                 value={conversionRatioInput}
                 onChange={(e) => {
@@ -379,8 +434,14 @@ export function PolicySettingsSection() {
             </div>
           </div>
 
+          {!isOnline ? (
+            <p className="text-xs text-muted-foreground">
+              You are offline. Reconnect to save changes.
+            </p>
+          ) : null}
+
           <div className="flex justify-end">
-            <Button type="submit" disabled={saveMutation.isPending}>
+            <Button type="submit" disabled={!isOnline || saveMutation.isPending}>
               {saveMutation.isPending ? 'Saving...' : 'Save policy settings'}
             </Button>
           </div>
@@ -422,7 +483,13 @@ export function PolicySettingsSection() {
           </Alert>
         ) : null}
 
-        {confirmRecalculate ? (
+        {isDirty ? (
+          <p className="text-xs text-muted-foreground">
+            Save your policy changes first before recalculating existing incidents.
+          </p>
+        ) : null}
+
+        {confirmRecalculate && !isDirty ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -453,6 +520,7 @@ export function PolicySettingsSection() {
               type="button"
               variant="outline"
               size="sm"
+              disabled={!isOnline || isDirty}
               onClick={() => {
                 setRecalcResult(null);
                 setConfirmRecalculate(true);

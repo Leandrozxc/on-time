@@ -1,6 +1,6 @@
-# DutyTrack
+# On-Time
 
-A mobile-first Progressive Web Application (PWA) for working students to track lates, absences, overtime hours, completed make-up duties, remaining obligations, and statistical forecasts.
+*For all time.* — A mobile-first Progressive Web Application (PWA) for working students to track lates, absences, overtime hours, completed make-up duties, remaining obligations, and statistical forecasts.
 
 ## Technology Stack
 

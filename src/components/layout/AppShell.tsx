@@ -1,5 +1,6 @@
-import { Clock3, LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { BrandMark } from '@/components/layout/BrandMark';
 import { ALL_NAV_ITEMS, PRIMARY_NAV_ITEMS, SETTINGS_NAV_ITEM } from '@/components/layout/nav-items';
 import { useAuth } from '@/features/auth/AuthContext';
 import { SyncStatusBanner } from '@/features/offline/SyncStatusBanner';
@@ -15,18 +16,8 @@ export function AppShell() {
         className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 md:border-r md:border-border md:bg-surface"
       >
         <div className="flex h-16 items-center gap-2.5 px-5 border-b border-border">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Clock3 className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 leading-tight">
-            <span className="block text-sm font-semibold tracking-tight">on time</span>
-            <span
-              className="block truncate text-[11px] text-muted-foreground"
-              title="OT OT, there's never much love when we go OT..."
-            >
-              OT OT, there&apos;s never much love when we go OT...
-            </span>
-          </div>
+          <BrandMark variant="mark" className="h-8 w-8 shrink-0" />
+          <span className="text-base font-semibold tracking-tight text-foreground">On-Time</span>
         </div>
 
         <nav className="flex-1 space-y-1 p-3" aria-label="Main navigation">
@@ -73,10 +64,8 @@ export function AppShell() {
       {/* Mobile Top Header */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
         <NavLink to="/" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Clock3 className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <span className="text-base font-semibold tracking-tight">on time</span>
+          <BrandMark variant="mark" className="h-7 w-7 shrink-0" />
+          <span className="text-base font-semibold tracking-tight text-foreground">On-Time</span>
         </NavLink>
 
         <NavLink

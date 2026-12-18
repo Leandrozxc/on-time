@@ -17,7 +17,7 @@ export function SyncStatusBanner() {
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {!isOnline ? (
-          <CloudOff className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <CloudOff className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
         ) : (
           <RefreshCw
             className={`h-4 w-4 shrink-0 text-accent ${isSyncing ? 'animate-spin' : ''}`}

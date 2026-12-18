@@ -184,4 +184,94 @@ describe('PolicySettingsSection', () => {
     });
     expect(await screen.findByText(/recalculated 2 of 2 incident\(s\)/i)).toBeInTheDocument();
   });
+
+  it('switches department presets without wiping unsaved edits and supports custom-only', async () => {
+    vi.mocked(policyService.listPolicyTemplatesWithRules).mockResolvedValueOnce([
+      ...mockTemplates,
+      {
+        id: 'tpl-2',
+        department_id: 'dept-2',
+        department_name: 'Library',
+        name: 'Library Standard Policy',
+        description: null,
+        is_default: true,
+        created_at: '2026-12-17T00:00:00.000Z',
+        rules: [
+          {
+            id: 'r2-uea',
+            policy_template_id: 'tpl-2',
+            incident_type: 'UEA',
+            make_up_hours: 6,
+            created_at: '2026-12-17T00:00:00.000Z',
+          },
+        ],
+      },
+    ]);
+
+    const user = userEvent.setup();
+    renderSection();
+
+    const eaInput = await screen.findByLabelText('Excused Absence (EA) custom hours');
+    await user.type(eaInput, '3');
+
+    const presetSelect = screen.getByLabelText('Department preset');
+    await user.selectOptions(presetSelect, 'tpl-2');
+    expect(presetSelect).toHaveValue('tpl-2');
+    expect(eaInput).toHaveValue(3);
+    expect(screen.getByText('Preset: 6h')).toBeInTheDocument();
+
+    await user.selectOptions(presetSelect, '');
+    expect(presetSelect).toHaveValue('');
+    expect(eaInput).toHaveValue(3);
+  });
+
+  it('rejects out-of-range multipliers and conversion ratio', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    const eaInput = await screen.findByLabelText('Excused Absence (EA) custom hours');
+    await user.type(eaInput, '150');
+    await user.click(screen.getByRole('button', { name: 'Save policy settings' }));
+
+    expect(
+      await screen.findByText(/multiplier for "excused absence" must be between 0 and 100 hours/i),
+    ).toBeInTheDocument();
+    expect(policyService.upsertUserSettings).not.toHaveBeenCalled();
+
+    await user.clear(eaInput);
+    const ratioInput = screen.getByLabelText('Overtime conversion ratio');
+    await user.clear(ratioInput);
+    await user.type(ratioInput, '12');
+    await user.click(screen.getByRole('button', { name: 'Save policy settings' }));
+
+    expect(
+      await screen.findByText(/overtime conversion ratio must be between 0\.01 and 10/i),
+    ).toBeInTheDocument();
+    expect(policyService.upsertUserSettings).not.toHaveBeenCalled();
+  });
+
+  it('disables recalculation while unsaved changes exist and re-enables after saving', async () => {
+    const user = userEvent.setup();
+    renderSection();
+
+    const eaInput = await screen.findByLabelText('Excused Absence (EA) custom hours');
+    const recalcBtn = screen.getByRole('button', { name: 'Recalculate Existing Incidents' });
+    expect(recalcBtn).toBeEnabled();
+
+    await user.type(eaInput, '1.5');
+    expect(recalcBtn).toBeDisabled();
+    expect(
+      screen.getByText(/save your policy changes first before recalculating existing incidents/i),
+    ).toBeInTheDocument();
+
+    const ratioInput = screen.getByLabelText('Overtime conversion ratio');
+    await user.clear(ratioInput);
+    await user.type(ratioInput, '1.5');
+
+    await user.click(screen.getByRole('button', { name: 'Save policy settings' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Recalculate Existing Incidents' })).toBeEnabled();
+    });
+  });
 });

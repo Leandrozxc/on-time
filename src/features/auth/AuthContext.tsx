@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import { clearRecordsCache } from '@/lib/offlineCache';
 import { supabase } from '@/lib/supabase';
 import { signOut as signOutService } from '@/services/auth';
@@ -27,6 +28,7 @@ export interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(Boolean(supabase));
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
@@ -73,13 +75,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const handleSignOut = useCallback(async () => {
     const currentUserId = session?.user?.id;
-    await signOutService();
-    if (currentUserId) {
-      clearRecordsCache(currentUserId);
+    try {
+      await signOutService();
+    } catch {
+      // Still clear local session and cached data on shared devices if offline or token expired
+    } finally {
+      if (currentUserId) {
+        clearRecordsCache(currentUserId);
+      }
+      queryClient.clear();
+      setSession(null);
+      setIsPasswordRecovery(false);
     }
-    setSession(null);
-    setIsPasswordRecovery(false);
-  }, [session?.user?.id]);
+  }, [session?.user?.id, queryClient]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

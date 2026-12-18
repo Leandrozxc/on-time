@@ -194,6 +194,7 @@ export async function recalculateUserIncidents(
 
   const batch = recalculateIncidentsBatch(incidents, effectivePolicy);
 
+  let completedCount = 0;
   for (const update of batch.updated) {
     const { error: updateError } = await client
       .from('incidents')
@@ -205,8 +206,11 @@ export async function recalculateUserIncidents(
       .eq('user_id', userId);
 
     if (updateError) {
-      throw new Error(updateError.message);
+      throw new Error(
+        `Updated ${completedCount} of ${batch.updated.length} incident(s) before an error occurred: ${updateError.message}. Retry recalculation to sync remaining records.`,
+      );
     }
+    completedCount += 1;
   }
 
   return {

@@ -180,4 +180,55 @@ describe('forecasting domain engine', () => {
     ]);
     expect(series[0]).toMatchObject({ projectedRemaining: 4, simulatedRemaining: 2 });
   });
+
+  it('excludes future-dated records, floors integer counts, and provides month-end fallback point', () => {
+    const rates = analyzeHistoricalRates({
+      incidents: [
+        { incident_date: '2026-12-10', calculated_hours: 4 },
+        { incident_date: '2026-12-25', calculated_hours: 12 }, // Future relative to Dec 17
+      ],
+      overtimeEntries: [{ duty_date: '2026-12-28', credited_hours: 8 }],
+      makeupDutyEntries: [],
+      referenceDate: new Date('2026-12-17T00:00:00Z'),
+    });
+
+    // Only Dec 10 incident counts: Dec 10..17 inclusive = 8 days, 4h total => 0.5h/day => 3.5h/week
+    expect(rates.observedDays).toBe(8);
+    expect(rates.weeklyPenaltyRate).toBe(3.5);
+    expect(rates.weeklyCreditRate).toBe(0);
+
+    // Flooring fractional late/absence counts
+    const confirmedPolicy = resolveEffectivePolicy({
+      template: { id: 'tpl-1', name: 'Standard' },
+      presetRules: [
+        { incident_type: 'UEA', make_up_hours: 4 },
+        { incident_type: 'LATE_10M', make_up_hours: 2 },
+      ],
+    });
+    const flooredSim = simulateScenario({
+      currentBalance: { rawNetHours: 0, remainingMakeupHours: 0 },
+      effectivePolicy: confirmedPolicy,
+      conversionRatio: 1,
+      scenario: {
+        additionalLates: 1.9,
+        additionalAbsences: 0.7,
+        additionalOvertimeHours: 0,
+        additionalMakeupHours: 0,
+      },
+    });
+    expect(flooredSim.additionalPenaltyHours).toBe(2);
+
+    // Month-end fallback adds +30d milestone when today is end of month with no semester end
+    const monthEndSeries = buildProjectionSeries({
+      currentBalance: { rawNetHours: 2 },
+      rates,
+      scenarioDeltaNet: 0,
+      endOfMonthDate: new Date('2026-12-31T00:00:00Z'),
+      semesterEndDate: null,
+      referenceDate: new Date('2026-12-31T00:00:00Z'),
+    });
+    expect(monthEndSeries).toHaveLength(2);
+    expect(monthEndSeries[0].label).toBe('Today');
+    expect(monthEndSeries[1].label).toBe('Jan 30');
+  });
 });

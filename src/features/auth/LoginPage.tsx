@@ -6,6 +6,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas';
@@ -47,8 +48,8 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Sign in to on time"
-      subtitle="OT OT, there's never much love when we go OT..."
+      title="Sign in to On-Time"
+      subtitle="Track attendance obligations, overtime credits, and make-up hours."
       footer={
         <>
           Don&apos;t have an account?{' '}
@@ -81,14 +82,13 @@ export function LoginPage() {
             <Label htmlFor="login-password">Password</Label>
             <Link
               to="/forgot-password"
-              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
+              className="py-1 px-1 -mr-1 text-xs text-muted-foreground hover:text-foreground underline underline-offset-4"
             >
               Forgot password?
             </Link>
           </div>
-          <Input
+          <PasswordInput
             id="login-password"
-            type="password"
             autoComplete="current-password"
             placeholder="Enter your password"
             aria-invalid={Boolean(errors.password)}
