@@ -1,58 +1,139 @@
 import { LogOut, Settings } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/layout/BrandMark';
-import { ALL_NAV_ITEMS, PRIMARY_NAV_ITEMS, SETTINGS_NAV_ITEM } from '@/components/layout/nav-items';
+import {
+  PRIMARY_NAV_ITEMS,
+  SECONDARY_NAV_ITEMS,
+  SETTINGS_NAV_ITEM,
+  type NavItem,
+} from '@/components/layout/nav-items';
 import { useAuth } from '@/features/auth/AuthContext';
 import { SyncStatusBanner } from '@/features/offline/SyncStatusBanner';
 import { cn } from '@/lib/utils';
 
+function getUserDisplay(fullName: unknown, email: string | null | undefined): {
+  name: string;
+  initials: string;
+} {
+  const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+  const source = cleanName || email?.split('@')[0]?.replace(/[._-]+/g, ' ') || 'Student';
+  const parts = source.trim().split(/\s+/).filter(Boolean);
+  const initials =
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+      : source.slice(0, 2).toUpperCase();
+
+  return {
+    name: cleanName || source,
+    initials,
+  };
+}
+
+function SidebarNavLink({ item }: { item: NavItem }) {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === '/'}
+      className={({ isActive }) =>
+        cn(
+          'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-[background-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1',
+          isActive
+            ? 'bg-muted/90 font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)]'
+            : 'font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity duration-150 ease-[var(--ease-out)]',
+              isActive ? 'opacity-100' : 'opacity-0',
+            )}
+          />
+          <Icon
+            className={cn(
+              'h-4 w-4 shrink-0 transition-colors duration-150',
+              isActive ? 'text-accent' : 'text-muted-foreground group-hover:text-foreground',
+            )}
+            aria-hidden="true"
+          />
+          <span className="truncate">{item.label}</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
+
 export function AppShell() {
   const { user, signOut } = useAuth();
+  const location = useLocation();
+  const userDisplay = getUserDisplay(user?.user_metadata?.full_name, user?.email);
+
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col md:flex-row">
       {/* Desktop Sidebar */}
       <aside
         aria-label="Desktop navigation"
-        className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 md:border-r md:border-border md:bg-surface"
+        className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 md:border-r md:border-border md:bg-surface"
       >
-        <div className="flex h-16 items-center gap-2.5 px-5 border-b border-border">
-          <BrandMark variant="mark" className="h-8 w-8 shrink-0" />
-          <span className="text-base font-semibold tracking-tight text-foreground">On-Time</span>
+        <div className="flex h-16 items-center border-b border-border px-4">
+          <NavLink
+            to="/"
+            className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <BrandMark variant="mark" className="h-8 w-8 shrink-0" />
+            <div className="leading-tight">
+              <span className="block text-sm font-semibold tracking-tight text-foreground">
+                On-Time
+              </span>
+              <span className="block text-[11px] text-muted-foreground">For all time.</span>
+            </div>
+          </NavLink>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3" aria-label="Main navigation">
-          {ALL_NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors min-h-11',
-                    isActive
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )
-                }
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
-              </NavLink>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Main navigation">
+          <div className="space-y-1">
+            <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+              Workspace
+            </p>
+            {PRIMARY_NAV_ITEMS.map((item) => (
+              <SidebarNavLink key={item.to} item={item} />
+            ))}
+          </div>
+
+          <div className="space-y-1 border-t border-border pt-4">
+            <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+              Account
+            </p>
+            {SECONDARY_NAV_ITEMS.map((item) => (
+              <SidebarNavLink key={item.to} item={item} />
+            ))}
+          </div>
         </nav>
 
         {user ? (
           <div className="border-t border-border p-3 space-y-2">
-            <p className="truncate px-3 text-xs text-muted-foreground" title={user.email ?? ''}>
-              {user.email}
-            </p>
+            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+              <div
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent"
+              >
+                {userDisplay.initials}
+              </div>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-xs font-medium text-foreground">{userDisplay.name}</p>
+                <p className="truncate text-[11px] text-muted-foreground" title={user.email ?? ''}>
+                  {user.email}
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => void signOut()}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground min-h-11 cursor-pointer"
+              className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] hover:bg-muted/70 hover:text-foreground active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Sign out</span>
@@ -63,9 +144,17 @@ export function AppShell() {
 
       {/* Mobile Top Header */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur md:hidden">
-        <NavLink to="/" className="flex items-center gap-2">
+        <NavLink
+          to="/"
+          className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
           <BrandMark variant="mark" className="h-7 w-7 shrink-0" />
-          <span className="text-base font-semibold tracking-tight text-foreground">On-Time</span>
+          <div className="leading-none">
+            <span className="block text-sm font-semibold tracking-tight text-foreground">
+              On-Time
+            </span>
+            <span className="block text-[10px] text-muted-foreground mt-0.5">For all time.</span>
+          </div>
         </NavLink>
 
         <NavLink
@@ -73,9 +162,9 @@ export function AppShell() {
           aria-label="Settings"
           className={({ isActive }) =>
             cn(
-              'inline-flex h-11 w-11 items-center justify-center rounded-lg transition-colors',
+              'inline-flex h-10 w-10 items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
               isActive
-                ? 'bg-primary text-primary-foreground'
+                ? 'bg-accent-soft text-accent'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )
           }
@@ -85,10 +174,12 @@ export function AppShell() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 md:pl-60">
+      <main className="flex-1 md:pl-64">
         <div className="mx-auto w-full max-w-5xl px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
           <SyncStatusBanner />
-          <Outlet />
+          <div key={location.pathname} className="animate-page-enter">
+            <Outlet />
+          </div>
         </div>
       </main>
 
@@ -107,18 +198,34 @@ export function AppShell() {
                 end={item.to === '/'}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-medium transition-colors',
-                    isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                    'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                    isActive
+                      ? 'font-semibold text-foreground'
+                      : 'font-medium text-muted-foreground hover:text-foreground',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <Icon
-                      className={cn('h-5 w-5', isActive ? 'stroke-[2.25]' : 'stroke-[1.75]')}
+                    <span
                       aria-hidden="true"
+                      className={cn(
+                        'absolute inset-x-3 top-0 h-[2px] rounded-b-full bg-accent transition-opacity duration-150 ease-[var(--ease-out)]',
+                        isActive ? 'opacity-100' : 'opacity-0',
+                      )}
                     />
-                    <span className="truncate max-w-full">{item.shortLabel}</span>
+                    <span
+                      className={cn(
+                        'flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150 ease-[var(--ease-out)]',
+                        isActive ? 'bg-accent-soft text-accent' : 'bg-transparent',
+                      )}
+                    >
+                      <Icon
+                        className={cn('h-[18px] w-[18px]', isActive ? 'stroke-[2.2]' : 'stroke-[1.75]')}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="max-w-full truncate">{item.shortLabel}</span>
                   </>
                 )}
               </NavLink>
