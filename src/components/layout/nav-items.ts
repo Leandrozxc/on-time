@@ -36,7 +36,7 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
   },
   {
     to: '/makeup',
-    label: 'Make-Up',
+    label: 'Make-Up Duties',
     shortLabel: 'Make-Up',
     icon: CheckCircle2,
   },
@@ -55,4 +55,6 @@ export const SETTINGS_NAV_ITEM: NavItem = {
   icon: Settings,
 };
 
-export const ALL_NAV_ITEMS: NavItem[] = [...PRIMARY_NAV_ITEMS, SETTINGS_NAV_ITEM];
+export const SECONDARY_NAV_ITEMS: NavItem[] = [SETTINGS_NAV_ITEM];
+
+export const ALL_NAV_ITEMS: NavItem[] = [...PRIMARY_NAV_ITEMS, ...SECONDARY_NAV_ITEMS];

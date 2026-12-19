@@ -1,6 +1,7 @@
-import { CloudOff, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CloudOff, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSync } from '@/features/offline/SyncContext';
+import { cn } from '@/lib/utils';
 
 export function SyncStatusBanner() {
   const { isOnline, pendingCount, failedCount, isSyncing, syncNow } = useSync();
@@ -9,22 +10,32 @@ export function SyncStatusBanner() {
     return null;
   }
 
+  const tone = !isOnline ? 'warning' : failedCount > 0 ? 'destructive' : 'info';
+
   return (
     <div
-      role="status"
+      role={tone === 'destructive' ? 'alert' : 'status'}
       aria-live="polite"
-      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm"
+      className={cn(
+        'mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-[var(--shadow-xs)] animate-fade-in',
+        tone === 'warning' && 'border-warning-border bg-warning-surface text-warning',
+        tone === 'destructive' &&
+          'border-destructive-border bg-destructive-surface text-destructive',
+        tone === 'info' && 'border-info-border bg-info-surface text-info',
+      )}
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {!isOnline ? (
-          <CloudOff className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+        ) : failedCount > 0 && !isSyncing ? (
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
         ) : (
           <RefreshCw
-            className={`h-4 w-4 shrink-0 text-accent ${isSyncing ? 'animate-spin' : ''}`}
+            className={cn('h-4 w-4 shrink-0', isSyncing && 'animate-spin')}
             aria-hidden="true"
           />
         )}
-        <p className="text-xs sm:text-sm text-foreground leading-snug">
+        <p className="text-xs sm:text-sm leading-snug">
           {!isOnline ? (
             <>
               <strong>Offline</strong> — viewing cached records.
@@ -52,7 +63,10 @@ export function SyncStatusBanner() {
           disabled={isSyncing}
           onClick={() => void syncNow()}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw
+            className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')}
+            aria-hidden="true"
+          />
           <span>{failedCount > 0 ? 'Retry sync' : 'Sync now'}</span>
         </Button>
       ) : null}
