@@ -38,11 +38,12 @@ export function RecordActions({
 
   if (isConfirmingDelete) {
     return (
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 rounded-lg border border-destructive-border bg-destructive-surface p-1 shrink-0 animate-fade-in">
         <Button
           type="button"
           variant="destructive"
           size="sm"
+          className="h-8 px-2.5"
           disabled={isDeleting}
           onClick={onConfirmDelete}
         >
@@ -52,6 +53,7 @@ export function RecordActions({
           type="button"
           variant="outline"
           size="sm"
+          className="h-8 px-2.5"
           disabled={isDeleting}
           onClick={onCancelDelete}
         >
@@ -62,7 +64,7 @@ export function RecordActions({
   }
 
   return (
-    <div className="flex items-center gap-1.5 shrink-0">
+    <div className="flex items-center gap-1 shrink-0">
       <Button
         type="button"
         variant="ghost"
@@ -71,19 +73,20 @@ export function RecordActions({
         aria-label={`Edit ${itemLabel}`}
         onClick={onEdit}
       >
-        <Pencil className="h-4 w-4" aria-hidden="true" />
+        <Pencil className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <span className="sr-only sm:not-sr-only">Edit</span>
       </Button>
       <Button
         type="button"
         variant="ghost"
         size="sm"
+        className="text-destructive hover:bg-destructive-surface hover:text-destructive"
         disabled={disabled}
         aria-label={`Delete ${itemLabel}`}
         onClick={onRequestDelete}
       >
-        <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-        <span className="sr-only sm:not-sr-only text-destructive">Delete</span>
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only sm:not-sr-only">Delete</span>
       </Button>
     </div>
   );
