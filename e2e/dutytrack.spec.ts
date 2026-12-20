@@ -52,7 +52,7 @@ test.describe('DutyTrack E2E (360px Mobile Viewport)', () => {
     await expect(page.getByRole('heading', { name: 'Overtime', exact: true })).toBeVisible();
 
     await mobileNav.getByRole('link', { name: 'Make-Up' }).click();
-    await expect(page.getByRole('heading', { name: 'Make-Up Duty', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make-Up Duties', exact: true })).toBeVisible();
 
     await mobileNav.getByRole('link', { name: 'Forecast' }).click();
     await expect(page.getByRole('heading', { name: 'Forecast', exact: true })).toBeVisible();
