@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Calculator, Info, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatHours } from '@/domain/hours';
 import {
   INCIDENT_CATEGORY_META,
@@ -242,30 +244,40 @@ export function PolicySettingsSection() {
     Number.isFinite(parsedRatio) && parsedRatio > 0 ? formatHours(parsedRatio) : '—';
 
   return (
-    <section
+    <Card
+      role="region"
       aria-labelledby="policy-settings-heading"
-      className="rounded-xl border border-border bg-surface p-5 sm:p-6 space-y-5"
+      className="p-5 sm:p-6 space-y-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-foreground">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 id="policy-settings-heading" className="text-base font-semibold text-foreground">
-              Policy &amp; Calculation Rules
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="policy-settings-heading"
+                className="text-base font-semibold tracking-tight text-foreground"
+              >
+                Policy &amp; Calculation Rules
+              </h2>
+              {isDirty ? <Badge variant="warning">Unsaved changes</Badge> : null}
+            </div>
             <p className="text-xs text-muted-foreground">
-              Configure category multipliers and overtime conversion
+              Set your semester dates, overtime conversion, and incident hour rules
             </p>
           </div>
         </div>
       </div>
 
-      <Alert>
-        Department presets are provisional reference templates, not officially verified policies.
-        Categories marked <strong>Unconfirmed</strong> require a configured multiplier before
-        logging or calculating penalties.
+      <Alert variant="info" className="flex items-start gap-2.5">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p>
+          Department presets are provisional reference templates, not officially verified policies.
+          Categories marked <strong>Unconfirmed</strong> require a configured multiplier before
+          logging or calculating penalties.
+        </p>
       </Alert>
 
       {queryError ? (
@@ -294,143 +306,167 @@ export function PolicySettingsSection() {
       ) : null}
 
       {templatesQuery.isLoading || settingsQuery.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading policy configuration...</p>
+        <div className="space-y-4">
+          <span className="sr-only">Loading policy configuration...</span>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="space-y-2">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-10 w-full rounded-lg" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-48 w-full rounded-lg" />
+        </div>
       ) : (
-        <form onSubmit={handleSave} className="space-y-5" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="policy-template-select">Department preset</Label>
-            <Select
-              id="policy-template-select"
-              value={selectedPolicyId}
-              onChange={(e) => {
-                setSelectedPolicyId(e.target.value);
-                setSaveSuccess(false);
-              }}
-            >
-              <option value="">No preset (custom only)</option>
-              {(templatesQuery.data ?? []).map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {tpl.department_name ? `${tpl.department_name} — ${tpl.name}` : tpl.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-
+        <form onSubmit={handleSave} className="space-y-6" noValidate>
+          {/* Everyday settings: semester dates & conversion ratio */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium text-foreground">Incident Multipliers (Hours)</h3>
-              <span className="text-xs text-muted-foreground">Leave blank to use preset</span>
-            </div>
+            <h3 className="text-sm font-semibold text-foreground">
+              Semester &amp; Overtime Conversion
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="semester-start">Semester start (optional)</Label>
+                <Input
+                  id="semester-start"
+                  type="date"
+                  value={semesterStart}
+                  onChange={(e) => {
+                    setSaveSuccess(false);
+                    setSemesterStart(e.target.value);
+                  }}
+                />
+              </div>
 
-            <div className="divide-y divide-border rounded-lg border border-border">
-              {INCIDENT_TYPE_LIST.map((type) => {
-                const meta = INCIDENT_CATEGORY_META[type];
-                const effective = effectivePolicy.rules[type];
+              <div className="space-y-1.5">
+                <Label htmlFor="semester-end">Semester end (optional)</Label>
+                <Input
+                  id="semester-end"
+                  type="date"
+                  value={semesterEnd}
+                  onChange={(e) => {
+                    setSaveSuccess(false);
+                    setSemesterEnd(e.target.value);
+                  }}
+                />
+              </div>
 
-                return (
-                  <div
-                    key={type}
-                    className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Label htmlFor={`multiplier-${type}`} className="text-sm font-medium">
-                          {meta.label}
-                        </Label>
-                        {effective.source === 'custom' ? (
-                          <Badge variant="default">
-                            Custom: {formatHours(effective.multiplierHours!)}h
-                          </Badge>
-                        ) : effective.source === 'preset' ? (
-                          <Badge variant="secondary">
-                            Preset: {formatHours(effective.multiplierHours!)}h
-                          </Badge>
-                        ) : (
-                          <Badge variant="warning">Unconfirmed</Badge>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {effective.presetHours !== null
-                          ? `Preset default: ${formatHours(effective.presetHours)} hours`
-                          : 'Preset default: Unconfirmed'}
-                      </p>
-                    </div>
-
-                    <div className="w-full sm:w-32 shrink-0">
-                      <Input
-                        id={`multiplier-${type}`}
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        max="100"
-                        step="0.25"
-                        placeholder={
-                          effective.presetHours !== null
-                            ? formatHours(effective.presetHours)
-                            : 'Set hours'
-                        }
-                        value={multiplierInputs[type]}
-                        onChange={(e) => {
-                          setSaveSuccess(false);
-                          setMultiplierInputs((prev) => ({
-                            ...prev,
-                            [type]: e.target.value,
-                          }));
-                        }}
-                        aria-label={`${meta.label} custom hours`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+              <div className="space-y-1.5">
+                <Label htmlFor="overtime-conversion-ratio">Overtime conversion ratio</Label>
+                <Input
+                  id="overtime-conversion-ratio"
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  max="10"
+                  step="0.05"
+                  value={conversionRatioInput}
+                  onChange={(e) => {
+                    setSaveSuccess(false);
+                    setConversionRatioInput(e.target.value);
+                  }}
+                />
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  1h overtime = {ratioPreview}h make-up credit
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Separator />
+
+          {/* Policy template & incident multipliers */}
+          <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="overtime-conversion-ratio">Overtime conversion ratio</Label>
-              <Input
-                id="overtime-conversion-ratio"
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                max="10"
-                step="0.05"
-                value={conversionRatioInput}
+              <Label htmlFor="policy-template-select">Department preset</Label>
+              <Select
+                id="policy-template-select"
+                value={selectedPolicyId}
                 onChange={(e) => {
+                  setSelectedPolicyId(e.target.value);
                   setSaveSuccess(false);
-                  setConversionRatioInput(e.target.value);
                 }}
-              />
-              <p className="text-xs text-muted-foreground">
-                1h overtime = {ratioPreview}h make-up credit
-              </p>
+              >
+                <option value="">No preset (custom only)</option>
+                {(templatesQuery.data ?? []).map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {tpl.department_name ? `${tpl.department_name} — ${tpl.name}` : tpl.name}
+                  </option>
+                ))}
+              </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="semester-start">Semester start (optional)</Label>
-              <Input
-                id="semester-start"
-                type="date"
-                value={semesterStart}
-                onChange={(e) => {
-                  setSaveSuccess(false);
-                  setSemesterStart(e.target.value);
-                }}
-              />
-            </div>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Incident Multipliers (Hours)
+                </h3>
+                <span className="text-xs text-muted-foreground">Leave blank to use preset</span>
+              </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="semester-end">Semester end (optional)</Label>
-              <Input
-                id="semester-end"
-                type="date"
-                value={semesterEnd}
-                onChange={(e) => {
-                  setSaveSuccess(false);
-                  setSemesterEnd(e.target.value);
-                }}
-              />
+              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                {INCIDENT_TYPE_LIST.map((type) => {
+                  const meta = INCIDENT_CATEGORY_META[type];
+                  const effective = effectivePolicy.rules[type];
+
+                  return (
+                    <div
+                      key={type}
+                      className="flex flex-col gap-2.5 bg-surface p-3.5 transition-colors duration-150 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Label htmlFor={`multiplier-${type}`} className="text-sm font-medium">
+                            {meta.label}
+                          </Label>
+                          {effective.source === 'custom' ? (
+                            <Badge variant="default">
+                              Custom: {formatHours(effective.multiplierHours!)}h
+                            </Badge>
+                          ) : effective.source === 'preset' ? (
+                            <Badge variant="secondary">
+                              Preset: {formatHours(effective.multiplierHours!)}h
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning">Unconfirmed</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {effective.presetHours !== null
+                            ? `Preset default: ${formatHours(effective.presetHours)} hours`
+                            : 'Preset default: Unconfirmed'}
+                        </p>
+                      </div>
+
+                      <div className="w-full sm:w-32 shrink-0">
+                        <Input
+                          id={`multiplier-${type}`}
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          max="100"
+                          step="0.25"
+                          placeholder={
+                            effective.presetHours !== null
+                              ? formatHours(effective.presetHours)
+                              : 'Set hours'
+                          }
+                          value={multiplierInputs[type]}
+                          onChange={(e) => {
+                            setSaveSuccess(false);
+                            setMultiplierInputs((prev) => ({
+                              ...prev,
+                              [type]: e.target.value,
+                            }));
+                          }}
+                          aria-label={`${meta.label} custom hours`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -448,15 +484,17 @@ export function PolicySettingsSection() {
         </form>
       )}
 
-      <Separator />
-
-      <div className="space-y-3">
+      {/* Advanced / Rare Action */}
+      <div className="rounded-lg border border-border bg-surface-subtle p-4 space-y-3">
         <div className="flex items-start gap-2.5">
           <Calculator className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="space-y-1">
-            <h3 className="text-sm font-medium text-foreground">
-              Recalculate Existing Incidents
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Recalculate Existing Incidents
+              </h3>
+              <Badge variant="outline">Advanced</Badge>
+            </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
               Policy changes apply only to future incidents by default. Use this only if you want
               to overwrite past incident snapshots using your current multipliers above.
@@ -490,7 +528,7 @@ export function PolicySettingsSection() {
         ) : null}
 
         {confirmRecalculate && !isDirty ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-destructive-border bg-destructive-surface p-1.5 animate-fade-in">
             <Button
               type="button"
               variant="destructive"
@@ -532,6 +570,6 @@ export function PolicySettingsSection() {
           </div>
         )}
       </div>
-    </section>
+    </Card>
   );
 }
