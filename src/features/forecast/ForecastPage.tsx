@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { endOfMonth, parseISO } from 'date-fns';
-import { RotateCcw, TrendingUp } from 'lucide-react';
+import { Info, RotateCcw, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   CartesianGrid,
@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -132,12 +133,15 @@ export function ForecastPage() {
     <div className="space-y-6">
       <PageHeader
         title="Forecast"
-        description="Statistical projections from your historical records and what-if scenario modeling."
+        description="See where your balance is heading and test how future shifts or lates could change it."
       />
 
-      <Alert>
-        Projections and scenario simulations are <strong>hypothetical estimates</strong> and never
-        alter your actual recorded balances.
+      <Alert variant="info" className="flex items-start gap-2.5">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p>
+          Projections and scenario simulations are <strong>hypothetical estimates</strong> and never
+          alter your actual recorded balances.
+        </p>
       </Alert>
 
       {error ? <Alert variant="destructive">{error.message}</Alert> : null}
@@ -147,30 +151,33 @@ export function ForecastPage() {
           <span className="sr-only">Analyzing your historical records...</span>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="rounded-xl border border-border bg-surface p-4 space-y-2.5">
+              <Card key={idx} className="p-5 space-y-2.5">
                 <Skeleton className="h-3 w-24" />
                 <Skeleton className="h-8 w-16" />
                 <Skeleton className="h-3 w-36" />
-              </div>
+              </Card>
             ))}
           </div>
-          <div className="rounded-xl border border-border bg-surface p-6 space-y-4">
+          <Card className="p-6 space-y-4">
             <Skeleton className="h-4 w-48" />
             <Skeleton className="h-56 w-full" />
-          </div>
+          </Card>
         </section>
       ) : (
         <>
           {/* Actual vs Projected Summary */}
           <section aria-labelledby="projections-heading" className="space-y-3">
-            <h2 id="projections-heading" className="text-sm font-semibold text-foreground">
+            <h2
+              id="projections-heading"
+              className="text-sm font-semibold tracking-tight text-foreground"
+            >
               Actual vs. Projected Balance
             </h2>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+              <Card className="p-5 space-y-2 shadow-[var(--shadow-sm)]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">Current Balance</span>
+                  <span className="text-xs font-medium text-muted-foreground">Current Balance</span>
                   <Badge variant="default">Actual</Badge>
                 </div>
                 <p className="text-2xl font-semibold tabular-nums text-foreground">
@@ -181,39 +188,39 @@ export function ForecastPage() {
                     ? `+${formatHours(balance.surplusCredits)}h surplus credit`
                     : 'Verified from logged records'}
                 </p>
-              </div>
+              </Card>
 
-              <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+              <Card variant="dashed" className="p-5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">End of Month</span>
-                  <Badge variant="secondary">Projected</Badge>
+                  <span className="text-xs font-medium text-muted-foreground">End of Month</span>
+                  <Badge variant="info">Projected</Badge>
                 </div>
                 <p className="text-2xl font-semibold tabular-nums text-foreground">
                   {formatHours(endOfMonthProjection.projectedRemainingHours)}h
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground tabular-nums">
                   By {formatDisplayDate(endOfMonthProjection.targetDateIso)} (
                   {endOfMonthProjection.daysAhead}d)
                 </p>
-              </div>
+              </Card>
 
-              <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
+              <Card variant="dashed" className="p-5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">End of Semester</span>
-                  <Badge variant="secondary">Projected</Badge>
+                  <span className="text-xs font-medium text-muted-foreground">End of Semester</span>
+                  <Badge variant="info">Projected</Badge>
                 </div>
                 {endOfSemesterProjection ? (
                   <>
                     <p className="text-2xl font-semibold tabular-nums text-foreground">
                       {formatHours(endOfSemesterProjection.projectedRemainingHours)}h
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground tabular-nums">
                       By {formatDisplayDate(endOfSemesterProjection.targetDateIso)} (
                       {endOfSemesterProjection.daysAhead}d)
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+                  <p className="pt-1 text-xs leading-relaxed text-muted-foreground">
                     Set a future semester end date in{' '}
                     <Link
                       to="/settings"
@@ -224,19 +231,25 @@ export function ForecastPage() {
                     to view end-of-semester projections.
                   </p>
                 )}
-              </div>
+              </Card>
             </div>
           </section>
 
           {/* Chart */}
-          <section
+          <Card
+            role="region"
             aria-labelledby="projection-chart-heading"
-            className="rounded-xl border border-border bg-surface p-4 sm:p-6 space-y-3 min-w-0"
+            className="p-4 sm:p-6 space-y-4 min-w-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <h2 id="projection-chart-heading" className="text-base font-semibold text-foreground">
+                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent-soft text-accent">
+                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <h2
+                  id="projection-chart-heading"
+                  className="text-base font-semibold tracking-tight text-foreground"
+                >
                   Projected Balance Trajectory
                 </h2>
               </div>
@@ -262,7 +275,8 @@ export function ForecastPage() {
                     contentStyle={{
                       backgroundColor: 'var(--surface)',
                       borderColor: 'var(--border)',
-                      borderRadius: '0.5rem',
+                      borderRadius: '0.625rem',
+                      boxShadow: 'var(--shadow-sm)',
                       fontSize: '12px',
                     }}
                     formatter={(value) => [`${formatHours(Number(value ?? 0))}h`, undefined]}
@@ -275,6 +289,7 @@ export function ForecastPage() {
                     stroke="var(--primary)"
                     strokeWidth={2}
                     dot={{ r: 3 }}
+                    activeDot={{ r: 5 }}
                   />
                   <Line
                     type="monotone"
@@ -284,31 +299,33 @@ export function ForecastPage() {
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={{ r: 3 }}
+                    activeDot={{ r: 5 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
             </div>
-          </section>
+          </Card>
 
           {/* Interactive Scenario Simulator */}
-          <section
+          <Card
+            role="region"
             aria-labelledby="scenario-simulator-heading"
-            className="rounded-xl border border-border bg-surface p-5 sm:p-6 space-y-5"
+            className="p-5 sm:p-6 space-y-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2
                     id="scenario-simulator-heading"
-                    className="text-base font-semibold text-foreground"
+                    className="text-base font-semibold tracking-tight text-foreground"
                   >
                     Scenario Simulator
                   </h2>
                   <Badge variant="outline">Hypothetical</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Test how additional lates, absences, overtime, or make-up duties affect your
-                  balance.
+                  Test how extra lates, absences, overtime shifts, or make-up duties would change
+                  your balance.
                 </p>
               </div>
 
@@ -321,7 +338,7 @@ export function ForecastPage() {
             </div>
 
             {scenario.unconfirmedLateMultiplier || scenario.unconfirmedAbsenceMultiplier ? (
-              <Alert variant="destructive">
+              <Alert variant="warning">
                 Some policy multipliers (
                 {[
                   scenario.unconfirmedLateMultiplier ? 'Late > 10m' : null,
@@ -407,15 +424,17 @@ export function ForecastPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-4 sm:grid-cols-2">
+            <div className="grid gap-4 rounded-lg border border-border bg-surface-subtle p-4 sm:grid-cols-2">
               <div className="space-y-0.5">
-                <span className="block text-xs text-muted-foreground">Actual Remaining</span>
+                <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Actual Remaining
+                </span>
                 <span className="text-xl font-semibold tabular-nums text-foreground">
                   {formatHours(balance.remainingMakeupHours)}h
                 </span>
               </div>
               <div className="space-y-0.5">
-                <span className="block text-xs text-muted-foreground">
+                <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   Simulated Remaining (Hypothetical)
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
@@ -425,6 +444,12 @@ export function ForecastPage() {
                   >
                     {formatHours(scenario.simulatedRemainingHours)}h
                   </span>
+                  {hasActiveScenario && scenario.deltaNetHours !== 0 ? (
+                    <Badge variant={scenario.deltaNetHours < 0 ? 'success' : 'warning'}>
+                      {scenario.deltaNetHours > 0 ? '+' : ''}
+                      {formatHours(scenario.deltaNetHours)}h net
+                    </Badge>
+                  ) : null}
                   {scenario.simulatedSurplusCredits > 0 ? (
                     <Badge variant="success">
                       +{formatHours(scenario.simulatedSurplusCredits)}h surplus
@@ -433,48 +458,57 @@ export function ForecastPage() {
                 </div>
               </div>
             </div>
-          </section>
+          </Card>
 
           {/* Transparent Forecast Assumptions */}
-          <section
+          <Card
+            variant="subtle"
+            role="region"
             aria-labelledby="forecast-assumptions-heading"
-            className="rounded-xl border border-border bg-surface p-5 space-y-3"
+            className="p-5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="forecast-assumptions-heading"
                 className="text-sm font-semibold text-foreground"
               >
-                Forecast Assumptions &amp; Historical Rates
+                How these estimates work
               </h2>
               <Badge variant="outline">Confidence: {rates.dataConfidence}</Badge>
             </div>
 
             {rates.dataConfidence === 'none' ? (
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                No historical records logged yet. Projections default to zero daily change until you
-                record incidents, overtime, or make-up duties.
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                No historical records logged yet. Projections stay flat until you record incidents,
+                overtime, or make-up duties.
               </p>
             ) : (
-              <ul className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+              <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
                 <li>
-                  Observation window: <strong>{rates.observedDays} day(s)</strong> starting{' '}
+                  Based on <strong className="text-foreground">{rates.observedDays} day(s)</strong>{' '}
+                  of history since{' '}
                   {rates.observationStartIso ? formatDisplayDate(rates.observationStartIso) : '—'}.
                 </li>
                 <li>
-                  Historical penalty rate: <strong>{formatHours(rates.weeklyPenaltyRate)}h / week</strong>.
+                  Average new obligations:{' '}
+                  <strong className="text-foreground tabular-nums">
+                    {formatHours(rates.weeklyPenaltyRate)}h / week
+                  </strong>
+                  .
                 </li>
                 <li>
-                  Historical credit rate (overtime + make-up):{' '}
-                  <strong>{formatHours(rates.weeklyCreditRate)}h / week</strong>.
+                  Average credits earned (overtime + make-up):{' '}
+                  <strong className="text-foreground tabular-nums">
+                    {formatHours(rates.weeklyCreditRate)}h / week
+                  </strong>
+                  .
                 </li>
                 <li>
-                  Method: Linear extrapolation from your recorded daily averages (no machine learning
-                  or unverified assumptions).
+                  Method: straight-line estimate from your recent daily averages.
                 </li>
               </ul>
             )}
-          </section>
+          </Card>
         </>
       )}
     </div>

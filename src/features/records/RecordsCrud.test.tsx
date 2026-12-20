@@ -295,7 +295,7 @@ describe('Phase 4 CRUD modules & live balance updates', () => {
     await user.type(screen.getByLabelText('End time (optional)'), '15:00');
 
     expect(screen.getByLabelText('Total hours rendered')).toHaveValue(2);
-    expect(screen.getByText(/3h/i)).toBeInTheDocument();
+    expect(screen.getByText('+3h')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add overtime' }));
 

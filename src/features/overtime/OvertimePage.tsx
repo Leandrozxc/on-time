@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Clock, Plus } from 'lucide-react';
+import { ArrowRight, Clock, Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -57,7 +59,7 @@ export function OvertimePage() {
   const [queuedMessage, setQueuedMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const formSectionRef = useRef<HTMLElement | null>(null);
+  const formSectionRef = useRef<HTMLDivElement | null>(null);
   const primaryInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredEntries = useMemo(() => {
@@ -263,46 +265,57 @@ export function OvertimePage() {
     <div className="space-y-6">
       <PageHeader
         title="Overtime"
-        description="Log overtime hours rendered; credits apply automatically via your conversion ratio."
+        description="Log overtime hours rendered; credits apply automatically based on your conversion ratio."
+        badge={<Badge variant="info">{formatHours(conversionRatio)}x credit ratio</Badge>}
       />
 
       <BalanceStrip balance={balance} isLoading={isLoading} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr] lg:items-start">
-      <section
-        ref={formSectionRef}
-        aria-labelledby="overtime-form-heading"
-        className="rounded-xl border border-border bg-surface p-5 space-y-4 lg:sticky lg:top-6"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="overtime-form-heading" className="text-base font-semibold text-foreground">
-            {editingEntry ? 'Edit Overtime Entry' : 'Add Overtime'}
-          </h2>
-          {editingEntry ? (
-            <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
-              Cancel edit
-            </Button>
+        <Card
+          ref={formSectionRef}
+          role="region"
+          aria-labelledby="overtime-form-heading"
+          className="p-5 sm:p-6 space-y-4 lg:sticky lg:top-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="overtime-form-heading"
+              className="text-base font-semibold tracking-tight text-foreground"
+            >
+              {editingEntry ? 'Edit Overtime Entry' : 'Add Overtime'}
+            </h2>
+            {editingEntry ? (
+              <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
+                Cancel edit
+              </Button>
+            ) : null}
+          </div>
+
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Overtime is credited automatically at{' '}
+            <strong className="text-foreground tabular-nums">{formatHours(conversionRatio)}x</strong>
+            . Do not also log the same shift under{' '}
+            <strong className="text-foreground">Make-Up Duties</strong>.
+          </p>
+
+          {formError ? <Alert variant="destructive">{formError}</Alert> : null}
+          {saveMutation.error ? (
+            <Alert variant="destructive">
+              {saveMutation.error instanceof Error
+                ? saveMutation.error.message
+                : 'Unable to save overtime entry.'}
+            </Alert>
           ) : null}
-        </div>
+          {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
+          {queuedMessage ? <Alert variant="info">{queuedMessage}</Alert> : null}
 
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          Overtime is credited automatically ({formatHours(conversionRatio)}x ratio). Do not also
-          log the same hours under <strong className="text-foreground">Make-Up Duty</strong>.
-        </p>
-
-        {formError ? <Alert variant="destructive">{formError}</Alert> : null}
-        {saveMutation.error ? (
-          <Alert variant="destructive">
-            {saveMutation.error instanceof Error
-              ? saveMutation.error.message
-              : 'Unable to save overtime entry.'}
-          </Alert>
-        ) : null}
-        {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
-        {queuedMessage ? <Alert>{queuedMessage}</Alert> : null}
-
-        <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} className="space-y-4" noValidate>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <form
+            onSubmit={handleSubmit}
+            onKeyDown={handleFormKeyDown}
+            className="space-y-4"
+            noValidate
+          >
             <div className="space-y-1.5">
               <Label htmlFor="overtime-date">Date rendered</Label>
               <Input
@@ -313,6 +326,28 @@ export function OvertimePage() {
                 onChange={(e) => setDutyDate(e.target.value)}
                 required
               />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="overtime-start">Start time (optional)</Label>
+                <Input
+                  id="overtime-start"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => handleTimeChange(e.target.value, endTime)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="overtime-end">End time (optional)</Label>
+                <Input
+                  id="overtime-end"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => handleTimeChange(startTime, e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -329,228 +364,254 @@ export function OvertimePage() {
                 onChange={(e) => handleHoursInputChange(e.target.value)}
                 required
               />
+              <p className="text-[11px] text-muted-foreground">
+                Fills automatically from start and end times, or enter hours manually.
+              </p>
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+            {previewCredit !== null ? (
+              <div className="rounded-lg border border-info-border bg-info-surface px-3.5 py-3 space-y-2 animate-fade-in">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-info/80">
+                      Rendered
+                    </span>
+                    <span className="text-base font-semibold tabular-nums text-foreground">
+                      {formatHours(parsedHours)}h
+                    </span>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-info shrink-0" aria-hidden="true" />
+                  <div className="text-right">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-info/80">
+                      Credited
+                    </span>
+                    <span className="text-base font-semibold tabular-nums text-success">
+                      +{formatHours(previewCredit)}h
+                    </span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-info leading-snug">
+                  {isKeepingHistoricalCredit ? (
+                    <>
+                      Retaining original make-up credit:{' '}
+                      <strong>{formatHours(previewCredit)}h</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Make-up credit applied: <strong>{formatHours(previewCredit)}h</strong> (
+                      {formatHours(parsedHours)}h × {formatHours(conversionRatio)} ratio).
+                    </>
+                  )}
+                </p>
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
-              <Label htmlFor="overtime-start">Start time (optional)</Label>
+              <Label htmlFor="overtime-notes">Description (optional)</Label>
               <Input
-                id="overtime-start"
-                type="time"
-                value={startTime}
-                onChange={(e) => handleTimeChange(e.target.value, endTime)}
+                id="overtime-notes"
+                type="text"
+                placeholder="e.g., Extended afternoon library shift"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="overtime-end">End time (optional)</Label>
-              <Input
-                id="overtime-end"
-                type="time"
-                value={endTime}
-                onChange={(e) => handleTimeChange(startTime, e.target.value)}
-              />
+            <div className="flex justify-end pt-1">
+              <Button type="submit" disabled={saveMutation.isPending} className="w-full sm:w-auto">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {saveMutation.isPending
+                    ? 'Saving...'
+                    : editingEntry
+                      ? 'Save changes'
+                      : 'Add overtime'}
+                </span>
+              </Button>
             </div>
+          </form>
+        </Card>
+
+        <section aria-labelledby="overtime-history-heading" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="overtime-history-heading"
+              className="text-base font-semibold tracking-tight text-foreground"
+            >
+              Overtime History
+            </h2>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {hasActiveFilter
+                ? `${filteredEntries.length} of ${overtimeEntries.length} record(s)`
+                : `${overtimeEntries.length} record(s)`}
+              {pendingOvertime.length > 0 ? ` · ${pendingOvertime.length} pending` : ''}
+            </span>
           </div>
 
-          {previewCredit !== null ? (
+          {overtimeEntries.length > 0 ? (
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Search overtime entries"
+                placeholder="Search notes or date..."
+                className="pl-9"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          ) : null}
+
+          {!isOnline && overtimeEntries.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {isKeepingHistoricalCredit ? (
-                <>
-                  Retaining original make-up credit: <strong>{formatHours(previewCredit)}h</strong>.
-                </>
-              ) : (
-                <>
-                  Make-up credit applied: <strong>{formatHours(previewCredit)}h</strong> (
-                  {formatHours(parsedHours)}h × {formatHours(conversionRatio)} ratio).
-                </>
-              )}
+              Requires connection to edit or delete synced records.
             </p>
           ) : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="overtime-notes">Description (optional)</Label>
-            <Input
-              id="overtime-notes"
-              type="text"
-              placeholder="e.g., Extended afternoon library shift"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+          {error ? <Alert variant="destructive">{error.message}</Alert> : null}
+          {deleteMutation.error ? (
+            <Alert variant="destructive">
+              {deleteMutation.error instanceof Error
+                ? deleteMutation.error.message
+                : 'Unable to delete overtime entry.'}
+            </Alert>
+          ) : null}
+
+          {isLoading ? (
+            <Card className="divide-y divide-border overflow-hidden">
+              <span className="sr-only">Loading overtime records...</span>
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div key={idx} className="p-4 space-y-2">
+                  <Skeleton className="h-4 w-44" />
+                  <Skeleton className="h-3 w-56" />
+                </div>
+              ))}
+            </Card>
+          ) : overtimeEntries.length === 0 && pendingOvertime.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="h-5 w-5" />}
+              title="No overtime logged yet"
+              description="Add overtime hours to automatically earn credits toward your make-up obligations."
             />
-          </div>
-
-          <div className="flex justify-end">
-            <Button type="submit" disabled={saveMutation.isPending} className="w-full sm:w-auto">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {saveMutation.isPending
-                  ? 'Saving...'
-                  : editingEntry
-                    ? 'Save changes'
-                    : 'Add overtime'}
-              </span>
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      <section aria-labelledby="overtime-history-heading" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="overtime-history-heading" className="text-base font-semibold text-foreground">
-            Overtime History
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {hasActiveFilter
-              ? `${filteredEntries.length} of ${overtimeEntries.length} record(s)`
-              : `${overtimeEntries.length} record(s)`}
-            {pendingOvertime.length > 0 ? ` · ${pendingOvertime.length} pending` : ''}
-          </span>
-        </div>
-
-        {overtimeEntries.length > 0 ? (
-          <Input
-            type="search"
-            aria-label="Search overtime entries"
-            placeholder="Search notes or date..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        ) : null}
-
-        {!isOnline && overtimeEntries.length > 0 ? (
-          <p className="text-xs text-muted-foreground">
-            Requires connection to edit or delete synced records.
-          </p>
-        ) : null}
-
-        {error ? <Alert variant="destructive">{error.message}</Alert> : null}
-        {deleteMutation.error ? (
-          <Alert variant="destructive">
-            {deleteMutation.error instanceof Error
-              ? deleteMutation.error.message
-              : 'Unable to delete overtime entry.'}
-          </Alert>
-        ) : null}
-
-        {isLoading ? (
-          <div className="divide-y divide-border rounded-xl border border-border bg-surface">
-            <span className="sr-only">Loading overtime records...</span>
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="p-4 space-y-2">
-                <Skeleton className="h-4 w-44" />
-                <Skeleton className="h-3 w-56" />
-              </div>
-            ))}
-          </div>
-        ) : overtimeEntries.length === 0 && pendingOvertime.length === 0 ? (
-          <div className="rounded-xl border border-border bg-surface p-6 text-center space-y-2">
-            <Clock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm font-medium text-foreground">No overtime logged yet</p>
-            <p className="text-xs text-muted-foreground">
-              Add overtime hours above to automatically reduce your make-up obligations.
-            </p>
-          </div>
-        ) : filteredEntries.length === 0 && pendingOvertime.length === 0 ? (
-          <div className="rounded-xl border border-border bg-surface p-6 text-center space-y-3">
-            <p className="text-sm font-medium text-foreground">No matching records</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-              Clear filter
-            </Button>
-          </div>
-        ) : (
-          <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
-            {pendingOvertime.map((item) => (
-              <li
-                key={`pending-${item.id}`}
-                className="flex flex-col gap-2 bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-foreground">
-                      {formatDisplayDate(item.payload.dutyDate)}
-                    </span>
-                    <Badge variant={item.status === 'failed' ? 'destructive' : 'warning'}>
-                      {item.status === 'failed' ? 'Sync failed' : 'Pending sync'}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {formatHours(item.payload.hoursRendered)}h rendered ·{' '}
-                    {item.payload.startTime && item.payload.endTime
-                      ? `${item.payload.startTime} – ${item.payload.endTime}`
-                      : 'Manual hours'}
-                    {item.payload.notes ? ` · ${item.payload.notes}` : ''}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
-                  <span className="text-sm font-semibold tabular-nums text-success">
-                    +{formatHours(item.payload.creditedHours)}h credit
-                  </span>
-                  <span className="text-xs text-muted-foreground">Saved locally</span>
-                </div>
-              </li>
-            ))}
-            {filteredEntries.map((entry) => {
-              const isEditing = editingEntry?.id === entry.id;
-              return (
-                <li
-                  key={entry.id}
-                  className={cn(
-                    'flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between',
-                    isEditing && 'bg-accent/5 ring-1 ring-inset ring-accent/30',
-                  )}
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-foreground">
-                        {formatDisplayDate(entry.duty_date)}
-                      </span>
-                      {isEditing ? <Badge variant="default">Editing</Badge> : null}
+          ) : filteredEntries.length === 0 && pendingOvertime.length === 0 ? (
+            <EmptyState
+              compact
+              title="No matching records"
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
+                  Clear filter
+                </Button>
+              }
+            />
+          ) : (
+            <Card className="overflow-hidden">
+              <ul className="divide-y divide-border">
+                {pendingOvertime.map((item) => (
+                  <li
+                    key={`pending-${item.id}`}
+                    className="flex flex-col gap-2 bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">
+                          {formatDisplayDate(item.payload.dutyDate)}
+                        </span>
+                        <Badge variant={item.status === 'failed' ? 'destructive' : 'warning'}>
+                          {item.status === 'failed' ? 'Sync failed' : 'Pending sync'}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {formatHours(item.payload.hoursRendered)}h rendered ·{' '}
+                        {item.payload.startTime && item.payload.endTime
+                          ? `${item.payload.startTime} – ${item.payload.endTime}`
+                          : 'Manual hours'}
+                        {item.payload.notes ? ` · ${item.payload.notes}` : ''}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {formatHours(entry.hours_rendered)}h rendered ·{' '}
-                      {entry.start_time && entry.end_time
-                        ? `${entry.start_time} – ${entry.end_time}`
-                        : 'Manual hours'}
-                      {entry.notes ? ` · ${entry.notes}` : ''}
-                    </p>
-                  </div>
+                    <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
+                      <span className="text-sm font-semibold tabular-nums text-success">
+                        +{formatHours(item.payload.creditedHours)}h credit
+                      </span>
+                      <span className="text-xs text-muted-foreground">Saved locally</span>
+                    </div>
+                  </li>
+                ))}
+                {filteredEntries.map((entry) => {
+                  const isEditing = editingEntry?.id === entry.id;
+                  return (
+                    <li
+                      key={entry.id}
+                      className={cn(
+                        'flex flex-col gap-3 p-4 transition-colors duration-150 hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between',
+                        isEditing && 'bg-accent-soft/50 ring-1 ring-inset ring-accent/30',
+                      )}
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-foreground">
+                            {formatDisplayDate(entry.duty_date)}
+                          </span>
+                          <Badge variant="secondary" className="tabular-nums">
+                            {formatHours(entry.hours_rendered)}h rendered
+                          </Badge>
+                          {isEditing ? <Badge variant="info">Editing</Badge> : null}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {entry.start_time && entry.end_time
+                            ? `${entry.start_time} – ${entry.end_time}`
+                            : 'Manual hours'}
+                          {entry.notes ? (
+                            <>
+                              {' · '}
+                              <span className="text-foreground/80">{entry.notes}</span>
+                            </>
+                          ) : null}
+                        </p>
+                      </div>
 
-                  <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
-                    <span className="text-sm font-semibold tabular-nums text-success">
-                      +{formatHours(entry.credited_hours)}h credit
-                    </span>
-                    <RecordActions
-                      itemLabel={`overtime on ${entry.duty_date}`}
-                      isConfirmingDelete={confirmDeleteId === entry.id}
-                      isDeleting={deleteMutation.isPending}
-                      disabled={!isOnline}
-                      onEdit={() => startEdit(entry)}
-                      onRequestDelete={() => {
-                        saveMutation.reset();
-                        setConfirmDeleteId(entry.id);
-                      }}
-                      onConfirmDelete={() => {
-                        saveMutation.reset();
-                        deleteMutation.mutate(entry.id);
-                      }}
-                      onCancelDelete={() => setConfirmDeleteId(null)}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {overtimeEntries.length > 0 && filteredEntries.length === 0 && pendingOvertime.length > 0 ? (
-          <div className="rounded-xl border border-border bg-surface p-4 text-center space-y-2">
-            <p className="text-xs text-muted-foreground">No matching synced records.</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-              Clear filter
-            </Button>
-          </div>
-        ) : null}
-      </section>
+                      <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
+                        <span className="text-sm font-semibold tabular-nums text-success">
+                          +{formatHours(entry.credited_hours)}h credit
+                        </span>
+                        <RecordActions
+                          itemLabel={`overtime on ${entry.duty_date}`}
+                          isConfirmingDelete={confirmDeleteId === entry.id}
+                          isDeleting={deleteMutation.isPending}
+                          disabled={!isOnline}
+                          onEdit={() => startEdit(entry)}
+                          onRequestDelete={() => {
+                            saveMutation.reset();
+                            setConfirmDeleteId(entry.id);
+                          }}
+                          onConfirmDelete={() => {
+                            saveMutation.reset();
+                            deleteMutation.mutate(entry.id);
+                          }}
+                          onCancelDelete={() => setConfirmDeleteId(null)}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
+
+          {overtimeEntries.length > 0 && filteredEntries.length === 0 && pendingOvertime.length > 0 ? (
+            <EmptyState
+              compact
+              title="No matching synced records"
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={() => setSearchQuery('')}>
+                  Clear filter
+                </Button>
+              }
+            />
+          ) : null}
+        </section>
       </div>
     </div>
   );
