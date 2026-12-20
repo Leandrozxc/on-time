@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Cloud, CloudOff, Download, RefreshCw, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { useSync } from '@/features/offline/SyncContext';
 import { usePwaInstall } from '@/features/offline/usePwaInstall';
 import type { OfflineQueueItem } from '@/lib/offlineQueue';
+import { cn } from '@/lib/utils';
 
 function describeQueueItem(item: OfflineQueueItem): string {
   if (item.kind === 'incident') {
@@ -37,21 +39,30 @@ export function OfflineSyncSection() {
   }, [confirmDiscardId]);
 
   return (
-    <section
+    <Card
+      role="region"
       aria-labelledby="offline-pwa-heading"
-      className="rounded-xl border border-border bg-surface p-5 sm:p-6 space-y-4"
+      className="p-5 sm:p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-foreground">
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+              isOnline ? 'bg-success-surface text-success' : 'bg-warning-surface text-warning',
+            )}
+          >
             {isOnline ? (
               <Cloud className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <CloudOff className="h-4 w-4 text-warning" aria-hidden="true" />
+              <CloudOff className="h-4 w-4" aria-hidden="true" />
             )}
           </div>
           <div>
-            <h2 id="offline-pwa-heading" className="text-base font-semibold text-foreground">
+            <h2
+              id="offline-pwa-heading"
+              className="text-base font-semibold tracking-tight text-foreground"
+            >
               Offline &amp; App Installation
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -67,9 +78,10 @@ export function OfflineSyncSection() {
         </Badge>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <span className="text-muted-foreground">
-          Pending sync queue: <strong className="text-foreground">{pendingCount}</strong>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-subtle px-3.5 py-2.5 text-sm">
+        <span className="text-xs sm:text-sm text-muted-foreground">
+          Pending sync queue:{' '}
+          <strong className="font-semibold tabular-nums text-foreground">{pendingCount}</strong>
         </span>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -82,7 +94,7 @@ export function OfflineSyncSection() {
               onClick={() => void syncNow()}
             >
               <RefreshCw
-                className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`}
+                className={cn('h-4 w-4', isSyncing && 'animate-spin')}
                 aria-hidden="true"
               />
               <span>{isSyncing ? 'Syncing...' : 'Sync now'}</span>
@@ -103,11 +115,11 @@ export function OfflineSyncSection() {
       {queue.length > 0 ? (
         <>
           <Separator />
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
             {queue.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 bg-surface p-3.5 text-xs"
               >
                 <div className="space-y-0.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -117,7 +129,7 @@ export function OfflineSyncSection() {
                         item.status === 'failed'
                           ? 'destructive'
                           : item.status === 'syncing'
-                            ? 'default'
+                            ? 'info'
                             : 'warning'
                       }
                     >
@@ -130,11 +142,12 @@ export function OfflineSyncSection() {
                 </div>
 
                 {confirmDiscardId === item.id ? (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-destructive-border bg-destructive-surface p-1 shrink-0 animate-fade-in">
                     <Button
                       type="button"
                       variant="destructive"
                       size="sm"
+                      className="h-8 px-2.5"
                       aria-label={`Confirm discard queued ${item.kind}`}
                       onClick={() => {
                         discardItem(item.id);
@@ -147,6 +160,7 @@ export function OfflineSyncSection() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="h-8 px-2.5"
                       onClick={() => setConfirmDiscardId(null)}
                     >
                       Cancel
@@ -157,10 +171,11 @@ export function OfflineSyncSection() {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="text-destructive hover:bg-destructive-surface hover:text-destructive"
                     aria-label={`Discard queued ${item.kind}`}
                     onClick={() => setConfirmDiscardId(item.id)}
                   >
-                    <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                     <span>Discard</span>
                   </Button>
                 )}
@@ -169,6 +184,6 @@ export function OfflineSyncSection() {
           </ul>
         </>
       ) : null}
-    </section>
+    </Card>
   );
 }
