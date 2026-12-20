@@ -7,14 +7,24 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function useAnimatedNumber(target: number, durationMs = 320): number {
+export function useAnimatedNumber(
+  target: number,
+  durationMs = 320,
+  ready = true,
+): number {
   const [displayValue, setDisplayValue] = useState(target);
   const previousRef = useRef(target);
-  const isFirstRenderRef = useRef(true);
+  const hasHydratedRef = useRef(false);
 
   useEffect(() => {
-    if (isFirstRenderRef.current) {
-      isFirstRenderRef.current = false;
+    if (!ready) {
+      previousRef.current = target;
+      setDisplayValue(target);
+      return;
+    }
+
+    if (!hasHydratedRef.current) {
+      hasHydratedRef.current = true;
       previousRef.current = target;
       setDisplayValue(target);
       return;
@@ -28,11 +38,14 @@ export function useAnimatedNumber(target: number, durationMs = 320): number {
       return;
     }
 
-    const startTime = performance.now();
+    let startTime: number | null = null;
     let frameId = 0;
 
     const tick = (now: number) => {
-      const elapsed = now - startTime;
+      if (startTime === null) {
+        startTime = now;
+      }
+      const elapsed = Math.max(0, now - startTime);
       const progress = Math.min(1, elapsed / durationMs);
       // Cubic ease-out matching --ease-out
       const eased = 1 - Math.pow(1 - progress, 3);
@@ -53,7 +66,12 @@ export function useAnimatedNumber(target: number, durationMs = 320): number {
         window.cancelAnimationFrame(frameId);
       }
     };
-  }, [target, durationMs]);
+  }, [target, durationMs, ready]);
+
+  // Never flash a stale placeholder value before data has hydrated
+  if (!ready || !hasHydratedRef.current) {
+    return target;
+  }
 
   return displayValue;
 }
