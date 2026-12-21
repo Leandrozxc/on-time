@@ -48,11 +48,15 @@ describe('AppShell and routing', () => {
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
   });
 
-  it('navigates to Incidents and Settings views', async () => {
+  it('navigates to Calendar, Lates & Absences, and Settings views', async () => {
     const user = userEvent.setup();
     renderAt('/');
 
-    const incidentsLinks = screen.getAllByRole('link', { name: /incidents/i });
+    const calendarLinks = screen.getAllByRole('link', { name: /calendar/i });
+    await user.click(calendarLinks[0]);
+    expect(screen.getByRole('heading', { name: 'Calendar' })).toBeInTheDocument();
+
+    const incidentsLinks = screen.getAllByRole('link', { name: /lates & absences/i });
     await user.click(incidentsLinks[0]);
     expect(screen.getByRole('heading', { name: 'Incidents' })).toBeInTheDocument();
 
