@@ -54,7 +54,7 @@ function renderDashboard() {
   );
 }
 
-describe('DashboardPage', () => {
+describe('DashboardPage (Home)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(policyService.listPolicyTemplatesWithRules).mockResolvedValue([]);
@@ -64,18 +64,36 @@ describe('DashboardPage', () => {
     vi.mocked(makeupService.listMakeupDutyEntries).mockResolvedValue([]);
   });
 
-  it('renders empty state with zero balances and all quick action links', async () => {
+  it('renders Quick Setup onboarding, empty state, and plain-language links', async () => {
     renderDashboard();
 
-    expect(await screen.findByText('All Clear')).toBeInTheDocument();
-    expect(screen.getByText('No duty activity yet')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /log incident/i })).toHaveAttribute('href', '/incidents');
-    expect(screen.getByRole('link', { name: /add overtime/i })).toHaveAttribute('href', '/overtime');
-    expect(screen.getByRole('link', { name: /record make-up/i })).toHaveAttribute('href', '/makeup');
-    expect(screen.getByRole('link', { name: /view forecast/i })).toHaveAttribute('href', '/forecast');
+    expect(await screen.findByText('All caught up')).toBeInTheDocument();
+    expect(screen.getByText('Quick Setup')).toBeInTheDocument();
+    expect(screen.getByText('No activity yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /check open time/i })).toHaveAttribute(
+      'href',
+      '/calendar',
+    );
+    expect(screen.getByRole('link', { name: /log make-up duty/i })).toHaveAttribute(
+      'href',
+      '/makeup',
+    );
+    expect(screen.getByRole('link', { name: /log extra duty/i })).toHaveAttribute(
+      'href',
+      '/overtime',
+    );
+    expect(screen.getByRole('link', { name: /record late \/ absence/i })).toHaveAttribute(
+      'href',
+      '/incidents',
+    );
+    expect(screen.getByRole('link', { name: /check estimate/i })).toHaveAttribute(
+      'href',
+      '/forecast',
+    );
   });
 
-  it('displays live metrics, semester pace, and sorted recent activity', async () => {
+  it('shows basic summary first and reveals detailed breakdown via progressive disclosure', async () => {
+    const user = userEvent.setup();
     vi.mocked(policyService.getUserSettings).mockResolvedValue({
       id: 'set-1',
       user_id: 'user-1',
@@ -156,21 +174,23 @@ describe('DashboardPage', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Action Needed')).toBeInTheDocument();
-    // Remaining = 6 - 1.5 - 2 = 2.5h
+    expect(await screen.findByText('Hours left')).toBeInTheDocument();
     expect(screen.getByText('2.5h')).toBeInTheDocument();
-    // Penalties = 6h, Overtime rendered = 1h, Overtime credits = 1.5h, Make-Up = 2h
+    expect(screen.getByText('58% completed')).toBeInTheDocument();
+    expect(screen.getByText(/will clear everything before/i)).toBeInTheDocument();
+
+    // Detailed breakdown stays collapsed initially
+    expect(screen.queryByText('Extra duty worked')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /show full breakdown/i }));
+    expect(screen.getByText('Extra duty worked')).toBeInTheDocument();
     expect(screen.getByText('6h')).toBeInTheDocument();
     expect(screen.getByText('1h')).toBeInTheDocument();
     expect(screen.getByText('1.5h')).toBeInTheDocument();
     expect(screen.getByText('2h')).toBeInTheDocument();
-    // Recent activity displays newest item first
-    expect(screen.getByText('Completed Make-Up Duty')).toBeInTheDocument();
-    expect(screen.getByText('Overtime Credit')).toBeInTheDocument();
-    expect(screen.getByText(/to clear obligations before/i)).toBeInTheDocument();
   });
 
-  it('displays surplus credit separately when credits exceed penalties', async () => {
+  it('displays extra credit separately when credits exceed owed hours', async () => {
     vi.mocked(incidentService.listIncidents).mockResolvedValue([
       {
         id: 'inc-1',
@@ -208,11 +228,11 @@ describe('DashboardPage', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Surplus Credit')).toBeInTheDocument();
-    expect(screen.getByText('+1.5h surplus credit')).toBeInTheDocument();
+    expect(await screen.findByText('Extra credit')).toBeInTheDocument();
+    expect(screen.getByText('+1.5h extra credit')).toBeInTheDocument();
   });
 
-  it('shows accurate messaging when semester end date has already passed', async () => {
+  it('shows accurate messaging when term end date has already passed', async () => {
     vi.mocked(policyService.getUserSettings).mockResolvedValue({
       id: 'set-1',
       user_id: 'user-1',
@@ -249,53 +269,7 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     expect(
-      await screen.findByText(/your semester end date \(May 15, 2026\) has passed with 4h remaining/i),
+      await screen.findByText(/your term end date \(May 15, 2026\) has passed with 4h left/i),
     ).toBeInTheDocument();
-  });
-
-  it('shows obligation progress bar and opens the Find Available Overtime coming-soon dialog', async () => {
-    const user = userEvent.setup();
-    vi.mocked(incidentService.listIncidents).mockResolvedValue([
-      {
-        id: 'inc-1',
-        user_id: 'user-1',
-        incident_date: '2026-12-10',
-        incident_type: 'UEA',
-        calculated_hours: 4,
-        policy_snapshot: {
-          policy_template_id: null,
-          policy_name: 'Standard',
-          incident_type: 'UEA',
-          multiplier_hours: 4,
-          source: 'preset',
-          snapshot_at: '2026-12-10T00:00:00.000Z',
-        },
-        notes: null,
-        created_at: '2026-12-10T08:00:00.000Z',
-        updated_at: '2026-12-10T08:00:00.000Z',
-      },
-    ]);
-    vi.mocked(makeupService.listMakeupDutyEntries).mockResolvedValue([
-      {
-        id: 'mk-1',
-        user_id: 'user-1',
-        duty_date: '2026-12-12',
-        hours_rendered: 1,
-        notes: 'Morning duty',
-        created_at: '2026-12-12T08:00:00.000Z',
-        updated_at: '2026-12-12T08:00:00.000Z',
-      },
-    ]);
-
-    renderDashboard();
-
-    expect(await screen.findByText('25% cleared')).toBeInTheDocument();
-    const progress = screen.getByRole('progressbar', { name: 'Obligation progress' });
-    expect(progress).toHaveAttribute('aria-valuenow', '25');
-
-    await user.click(screen.getByRole('button', { name: /find available overtime/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Coming soon')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /log overtime/i })).toHaveAttribute('href', '/overtime');
   });
 });

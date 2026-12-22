@@ -40,10 +40,10 @@ function renderAt(initialEntry: string) {
 }
 
 describe('AppShell and routing', () => {
-  it('renders Dashboard by default with navigation links', () => {
+  it('renders Home by default with navigation links', () => {
     renderAt('/');
 
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Mobile navigation' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
   });
@@ -67,8 +67,8 @@ describe('AppShell and routing', () => {
     expect(screen.getByText(/^(Configured|Pending Setup)$/)).toBeInTheDocument();
   });
 
-  it('redirects unknown routes to Dashboard', () => {
+  it('redirects unknown routes to Home', () => {
     renderAt('/unknown-route');
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
   });
 });
