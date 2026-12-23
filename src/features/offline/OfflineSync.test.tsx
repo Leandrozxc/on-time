@@ -163,7 +163,7 @@ describe('Offline viewing, queueing, and reconnection sync', () => {
     await user.click(screen.getByRole('button', { name: 'Log incident' }));
 
     // Must truthfully inform user it is saved locally, NOT confirmed on server
-    expect(await screen.findByText(/saved locally \(offline\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/saved on this device/i)).toBeInTheDocument();
     expect(screen.queryByText('Incident logged.')).not.toBeInTheDocument();
     expect(screen.getByText(/1 local entry\(s\) queued to sync/i)).toBeInTheDocument();
     expect(screen.getByText('Pending sync')).toBeInTheDocument();
@@ -218,7 +218,7 @@ describe('Offline viewing, queueing, and reconnection sync', () => {
     renderOfflineApp();
 
     await user.click(screen.getByRole('button', { name: 'Log incident' }));
-    expect(await screen.findByText(/saved locally \(offline\)/i)).toBeInTheDocument();
+    expect(await screen.findByText(/saved on this device/i)).toBeInTheDocument();
 
     // First reconnect attempt fails
     act(() => {

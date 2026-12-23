@@ -60,21 +60,21 @@ export function BalanceStrip({ balance, isLoading = false }: BalanceStripProps) 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="space-y-0.5">
           <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Remaining
+            Still owed
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-lg font-semibold tabular-nums text-foreground">
               {formatHours(balance.remainingMakeupHours)}h
             </span>
             {balance.surplusCredits > 0 ? (
-              <Badge variant="success">+{formatHours(balance.surplusCredits)}h surplus</Badge>
+              <Badge variant="success">+{formatHours(balance.surplusCredits)}h extra</Badge>
             ) : null}
           </div>
         </div>
 
         <div className="space-y-0.5">
           <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Penalties
+            Lates &amp; absences
           </span>
           <span
             className={cn(
@@ -88,7 +88,7 @@ export function BalanceStrip({ balance, isLoading = false }: BalanceStripProps) 
 
         <div className="space-y-0.5">
           <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            OT Credits
+            Extra duty
           </span>
           <span
             className={cn(
@@ -102,7 +102,7 @@ export function BalanceStrip({ balance, isLoading = false }: BalanceStripProps) 
 
         <div className="space-y-0.5">
           <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Make-Up
+            Make-up
           </span>
           <span
             className={cn(
