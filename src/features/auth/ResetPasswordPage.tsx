@@ -12,6 +12,7 @@ import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
 } from '@/features/auth/schemas';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { updatePassword } from '@/services/auth';
 
 export function ResetPasswordPage() {
@@ -50,7 +51,9 @@ export function ResetPasswordPage() {
         navigate('/', { replace: true });
       }, 1200);
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Unable to update password.');
+      setServerError(
+        toFriendlyError(err, 'Unable to update your password right now. Please try again.'),
+      );
     }
   }
 

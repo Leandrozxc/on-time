@@ -34,28 +34,34 @@ test.describe('DutyTrack E2E (360px Mobile Viewport)', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Remaining Make-Up Hours' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hours you still owe' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
 
     const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
 
-    await mobileNav.getByRole('link', { name: 'Incidents' }).click();
+    await mobileNav.getByRole('link', { name: 'Calendar' }).click();
+    await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      360,
+    );
+
+    await mobileNav.getByRole('link', { name: 'Log' }).click();
+    await expect(page.getByRole('heading', { name: 'Make-Up Duties', exact: true })).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'Log entry type' }).getByRole('link', { name: /extra duty/i }).click();
+    await expect(page.getByRole('heading', { name: 'Overtime', exact: true })).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'Log entry type' }).getByRole('link', { name: /lates/i }).click();
     await expect(page.getByRole('heading', { name: 'Incidents', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );
 
-    await mobileNav.getByRole('link', { name: 'Overtime' }).click();
-    await expect(page.getByRole('heading', { name: 'Overtime', exact: true })).toBeVisible();
-
-    await mobileNav.getByRole('link', { name: 'Make-Up' }).click();
-    await expect(page.getByRole('heading', { name: 'Make-Up Duties', exact: true })).toBeVisible();
-
-    await mobileNav.getByRole('link', { name: 'Forecast' }).click();
-    await expect(page.getByRole('heading', { name: 'Forecast', exact: true })).toBeVisible();
+    await mobileNav.getByRole('link', { name: 'Estimate' }).click();
+    await expect(page.getByRole('heading', { name: 'Estimate', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       360,
     );

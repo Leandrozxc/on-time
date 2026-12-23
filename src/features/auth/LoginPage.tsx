@@ -10,6 +10,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { loginSchema, type LoginFormValues } from '@/features/auth/schemas';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { signIn } from '@/services/auth';
 
 export function LoginPage() {
@@ -42,7 +43,7 @@ export function LoginPage() {
       await signIn(values);
       navigate(fromPath, { replace: true });
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Unable to sign in.');
+      setServerError(toFriendlyError(err, 'Unable to sign in right now. Please try again.'));
     }
   }
 

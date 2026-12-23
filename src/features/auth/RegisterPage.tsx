@@ -10,6 +10,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { registerSchema, type RegisterFormValues } from '@/features/auth/schemas';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { signUp } from '@/services/auth';
 
 export function RegisterPage() {
@@ -52,7 +53,7 @@ export function RegisterPage() {
 
       navigate('/settings', { replace: true });
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Unable to create account.');
+      setServerError(toFriendlyError(err, 'Unable to create your account right now. Please try again.'));
     }
   }
 

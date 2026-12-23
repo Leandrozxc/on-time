@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/AuthContext';
 import { profileSchema, type ProfileFormValues } from '@/features/auth/schemas';
 import { useSync } from '@/features/offline/SyncContext';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { getProfile, listDepartments, updateProfile } from '@/services/profile';
 
 function getInitials(fullName: string | undefined, email: string | null | undefined): string {
@@ -138,17 +139,13 @@ export function ProfileSection() {
 
       {queryError ? (
         <Alert variant="destructive">
-          {queryError instanceof Error
-            ? queryError.message
-            : 'Unable to load profile or department presets.'}
+          {toFriendlyError(queryError, 'Unable to load your profile right now.')}
         </Alert>
       ) : null}
 
       {mutation.error ? (
         <Alert variant="destructive">
-          {mutation.error instanceof Error
-            ? mutation.error.message
-            : 'Failed to save profile changes.'}
+          {toFriendlyError(mutation.error, 'Unable to save your profile right now.')}
         </Alert>
       ) : null}
 
