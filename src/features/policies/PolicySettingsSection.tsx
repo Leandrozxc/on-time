@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Disclosure } from '@/components/ui/disclosure';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -18,6 +19,7 @@ import {
 } from '@/domain/policy';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useSync } from '@/features/offline/SyncContext';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import {
   getUserSettings,
   listPolicyTemplatesWithRules,
@@ -282,9 +284,7 @@ export function PolicySettingsSection() {
 
       {queryError ? (
         <Alert variant="destructive">
-          {queryError instanceof Error
-            ? queryError.message
-            : 'Unable to load policy presets and settings.'}
+          {toFriendlyError(queryError, 'Unable to load your department hour rules.')}
         </Alert>
       ) : null}
 
@@ -292,9 +292,7 @@ export function PolicySettingsSection() {
 
       {saveMutation.error ? (
         <Alert variant="destructive">
-          {saveMutation.error instanceof Error
-            ? saveMutation.error.message
-            : 'Unable to save policy settings.'}
+          {toFriendlyError(saveMutation.error, 'Unable to save your settings right now.')}
         </Alert>
       ) : null}
 
@@ -485,28 +483,23 @@ export function PolicySettingsSection() {
       )}
 
       {/* Advanced / Rare Action */}
-      <div className="rounded-lg border border-border bg-surface-subtle p-4 space-y-3">
+      <Disclosure
+        title="Advanced: Recalculate past records"
+        subtitle="Only needed if your department changed rules retroactively."
+        badge={<Badge variant="outline">Advanced</Badge>}
+        contentClassName="space-y-3 bg-surface-subtle"
+      >
         <div className="flex items-start gap-2.5">
           <Calculator className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Recalculate Existing Incidents
-              </h3>
-              <Badge variant="outline">Advanced</Badge>
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Policy changes apply only to future incidents by default. Use this only if you want
-              to overwrite past incident snapshots using your current multipliers above.
-            </p>
-          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Rule changes apply only to future entries by default. Use this only if you want to
+            overwrite past records using your current hours above.
+          </p>
         </div>
 
         {recalcMutation.error ? (
           <Alert variant="destructive">
-            {recalcMutation.error instanceof Error
-              ? recalcMutation.error.message
-              : 'Recalculation failed.'}
+            {toFriendlyError(recalcMutation.error, 'Unable to recalculate past records right now.')}
           </Alert>
         ) : null}
 
@@ -569,7 +562,7 @@ export function PolicySettingsSection() {
             </Button>
           </div>
         )}
-      </div>
+      </Disclosure>
     </Card>
   );
 }

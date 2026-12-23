@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { IncidentsPage } from '@/features/incidents/IncidentsPage';
 import { MakeupPage } from '@/features/makeup/MakeupPage';
@@ -56,6 +57,7 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/overtime" element={<OvertimePage />} />
           <Route path="/makeup" element={<MakeupPage />} />

@@ -12,6 +12,7 @@ import {
   forgotPasswordSchema,
   type ForgotPasswordFormValues,
 } from '@/features/auth/schemas';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { requestPasswordReset } from '@/services/auth';
 
 export function ForgotPasswordPage() {
@@ -41,7 +42,7 @@ export function ForgotPasswordPage() {
       setSent(true);
     } catch (err) {
       setServerError(
-        err instanceof Error ? err.message : 'Unable to send password reset email.',
+        toFriendlyError(err, 'Unable to send a reset link right now. Please try again.'),
       );
     }
   }

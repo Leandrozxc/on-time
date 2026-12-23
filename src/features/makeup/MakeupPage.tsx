@@ -15,8 +15,10 @@ import { formatDisplayDate, getTodayIsoDate } from '@/domain/time';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useSync } from '@/features/offline/SyncContext';
 import { BalanceStrip } from '@/features/records/BalanceStrip';
+import { LogTypeSwitcher } from '@/features/records/LogTypeSwitcher';
 import { RecordActions } from '@/features/records/RecordActions';
 import { useDutyRecords } from '@/features/records/useDutyRecords';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { isNetworkError, type OfflineQueueItem } from '@/lib/offlineQueue';
 import { cn } from '@/lib/utils';
 import {
@@ -44,6 +46,7 @@ export function MakeupPage() {
   const [queuedMessage, setQueuedMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [mobileFormOpen, setMobileFormOpen] = useState<boolean>(false);
   const formSectionRef = useRef<HTMLDivElement | null>(null);
   const primaryInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -153,7 +156,7 @@ export function MakeupPage() {
       resetForm();
       if (result.queuedOffline) {
         setQueuedMessage(
-          'Saved locally (offline). Waiting to sync to cloud — not yet confirmed on server.',
+          'Saved on this device — it will upload automatically when you\u2019re back online.',
         );
         return;
       }
@@ -219,6 +222,7 @@ export function MakeupPage() {
     setConfirmDeleteId(null);
     saveMutation.reset();
     deleteMutation.reset();
+    setMobileFormOpen(true);
     if (typeof formSectionRef.current?.scrollIntoView === 'function') {
       formSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -236,14 +240,28 @@ export function MakeupPage() {
     <div className="space-y-6">
       <PageHeader
         title="Make-Up Duties"
-        description="Record completed make-up duty sessions to reduce your remaining obligations."
-        badge={allCleared ? <Badge variant="success">All Cleared</Badge> : undefined}
+        description="Record completed make-up duty sessions to reduce the hours you still owe."
+        badge={allCleared ? <Badge variant="success">All caught up</Badge> : undefined}
+        action={
+          <Button
+            type="button"
+            variant={mobileFormOpen || editingEntry ? 'outline' : 'accent'}
+            size="sm"
+            className="lg:hidden"
+            onClick={() => setMobileFormOpen((prev) => !prev)}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{mobileFormOpen || editingEntry ? 'Hide form' : 'Add make-up duty'}</span>
+          </Button>
+        }
       />
+
+      <LogTypeSwitcher active="makeup" />
 
       {allCleared ? (
         <Alert variant="success">
-          <strong>All caught up!</strong> Your completed make-up duties and overtime credits cover
-          all logged obligations.
+          <strong>All caught up!</strong> Your completed make-up duties and extra duty hours cover
+          everything you logged.
         </Alert>
       ) : null}
 
@@ -254,7 +272,10 @@ export function MakeupPage() {
           ref={formSectionRef}
           role="region"
           aria-labelledby="makeup-form-heading"
-          className="p-5 sm:p-6 space-y-4 lg:sticky lg:top-6"
+          className={cn(
+            'p-5 sm:p-6 space-y-4 lg:sticky lg:top-6',
+            !mobileFormOpen && !editingEntry && 'hidden lg:block',
+          )}
         >
           <div className="flex items-center justify-between gap-2">
             <h2
@@ -273,9 +294,7 @@ export function MakeupPage() {
           {formError ? <Alert variant="destructive">{formError}</Alert> : null}
           {saveMutation.error ? (
             <Alert variant="destructive">
-              {saveMutation.error instanceof Error
-                ? saveMutation.error.message
-                : 'Unable to save make-up duty entry.'}
+              {toFriendlyError(saveMutation.error, 'Unable to save make-up duty entry.')}
             </Alert>
           ) : null}
           {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
@@ -424,12 +443,10 @@ export function MakeupPage() {
             </p>
           ) : null}
 
-          {error ? <Alert variant="destructive">{error.message}</Alert> : null}
+          {error ? <Alert variant="destructive">{toFriendlyError(error)}</Alert> : null}
           {deleteMutation.error ? (
             <Alert variant="destructive">
-              {deleteMutation.error instanceof Error
-                ? deleteMutation.error.message
-                : 'Unable to delete make-up duty entry.'}
+              {toFriendlyError(deleteMutation.error, 'Unable to delete make-up duty entry.')}
             </Alert>
           ) : null}
 

@@ -1,8 +1,10 @@
 import {
   AlertCircle,
+  CalendarDays,
   CheckCircle2,
   Clock,
-  LayoutDashboard,
+  Home,
+  PlusCircle,
   Settings,
   TrendingUp,
   type LucideIcon,
@@ -13,38 +15,55 @@ export interface NavItem {
   label: string;
   shortLabel: string;
   icon: LucideIcon;
+  matchPaths?: readonly string[];
 }
 
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
   {
     to: '/',
-    label: 'Dashboard',
+    label: 'Home',
     shortLabel: 'Home',
-    icon: LayoutDashboard,
+    icon: Home,
   },
   {
-    to: '/incidents',
-    label: 'Incidents',
-    shortLabel: 'Incidents',
-    icon: AlertCircle,
-  },
-  {
-    to: '/overtime',
-    label: 'Overtime',
-    shortLabel: 'Overtime',
-    icon: Clock,
+    to: '/calendar',
+    label: 'Calendar',
+    shortLabel: 'Calendar',
+    icon: CalendarDays,
   },
   {
     to: '/makeup',
-    label: 'Make-Up Duties',
+    label: 'Log Hours',
+    shortLabel: 'Log',
+    icon: PlusCircle,
+    matchPaths: ['/makeup', '/overtime', '/incidents'],
+  },
+  {
+    to: '/forecast',
+    label: 'Estimate',
+    shortLabel: 'Estimate',
+    icon: TrendingUp,
+  },
+];
+
+export const LOG_SUB_ITEMS: NavItem[] = [
+  {
+    to: '/makeup',
+    label: 'Make-Up Duty',
     shortLabel: 'Make-Up',
     icon: CheckCircle2,
   },
   {
-    to: '/forecast',
-    label: 'Forecast',
-    shortLabel: 'Forecast',
-    icon: TrendingUp,
+    to: '/overtime',
+    label: 'Extra Duty',
+    shortLabel: 'Extra Duty',
+    icon: Clock,
+  },
+  {
+    to: '/incidents',
+    label: 'Lates & Absences',
+    shortLabel: 'Lates',
+    icon: AlertCircle,
   },
 ];
 

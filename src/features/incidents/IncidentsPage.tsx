@@ -22,8 +22,10 @@ import { formatDisplayDate, getTodayIsoDate } from '@/domain/time';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useSync } from '@/features/offline/SyncContext';
 import { BalanceStrip } from '@/features/records/BalanceStrip';
+import { LogTypeSwitcher } from '@/features/records/LogTypeSwitcher';
 import { RecordActions } from '@/features/records/RecordActions';
 import { useDutyRecords } from '@/features/records/useDutyRecords';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 import { isNetworkError, type OfflineQueueItem } from '@/lib/offlineQueue';
 import { cn } from '@/lib/utils';
 import {
@@ -58,6 +60,7 @@ export function IncidentsPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | IncidentType>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [mobileFormOpen, setMobileFormOpen] = useState<boolean>(false);
   const formSectionRef = useRef<HTMLDivElement | null>(null);
   const primaryInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -154,7 +157,7 @@ export function IncidentsPage() {
       resetForm();
       if (result.queuedOffline) {
         setQueuedMessage(
-          'Saved locally (offline). Waiting to sync to cloud — not yet confirmed on server.',
+          'Saved on this device — it will upload automatically when you\u2019re back online.',
         );
         return;
       }
@@ -209,6 +212,7 @@ export function IncidentsPage() {
     setConfirmDeleteId(null);
     saveMutation.reset();
     deleteMutation.reset();
+    setMobileFormOpen(true);
     if (typeof formSectionRef.current?.scrollIntoView === 'function') {
       formSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -226,8 +230,22 @@ export function IncidentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Incidents"
-        description="Log lates or absences and keep track of the make-up hours they add."
+        description="Record lates or absences and see how many make-up hours they add."
+        action={
+          <Button
+            type="button"
+            variant={mobileFormOpen || editingIncident ? 'outline' : 'accent'}
+            size="sm"
+            className="lg:hidden"
+            onClick={() => setMobileFormOpen((prev) => !prev)}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{mobileFormOpen || editingIncident ? 'Hide form' : 'Add late / absence'}</span>
+          </Button>
+        }
       />
+
+      <LogTypeSwitcher active="incident" />
 
       <BalanceStrip balance={balance} isLoading={isLoading} />
 
@@ -236,7 +254,10 @@ export function IncidentsPage() {
           ref={formSectionRef}
           role="region"
           aria-labelledby="incident-form-heading"
-          className="p-5 sm:p-6 space-y-4 lg:sticky lg:top-6"
+          className={cn(
+            'p-5 sm:p-6 space-y-4 lg:sticky lg:top-6',
+            !mobileFormOpen && !editingIncident && 'hidden lg:block',
+          )}
         >
           <div className="flex items-center justify-between gap-2">
             <h2
@@ -255,9 +276,7 @@ export function IncidentsPage() {
           {formError ? <Alert variant="destructive">{formError}</Alert> : null}
           {saveMutation.error ? (
             <Alert variant="destructive">
-              {saveMutation.error instanceof Error
-                ? saveMutation.error.message
-                : 'Unable to save incident.'}
+              {toFriendlyError(saveMutation.error, 'Unable to save incident.')}
             </Alert>
           ) : null}
           {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
@@ -424,12 +443,10 @@ export function IncidentsPage() {
             </p>
           ) : null}
 
-          {error ? <Alert variant="destructive">{error.message}</Alert> : null}
+          {error ? <Alert variant="destructive">{toFriendlyError(error)}</Alert> : null}
           {deleteMutation.error ? (
             <Alert variant="destructive">
-              {deleteMutation.error instanceof Error
-                ? deleteMutation.error.message
-                : 'Unable to delete incident.'}
+              {toFriendlyError(deleteMutation.error, 'Unable to delete incident.')}
             </Alert>
           ) : null}
 

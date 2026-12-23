@@ -17,6 +17,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Disclosure } from '@/components/ui/disclosure';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,6 +31,7 @@ import {
 import { formatHours } from '@/domain/hours';
 import { formatDisplayDate } from '@/domain/time';
 import { useDutyRecords } from '@/features/records/useDutyRecords';
+import { toFriendlyError } from '@/lib/friendlyErrors';
 
 export function ForecastPage() {
   const {
@@ -132,19 +134,19 @@ export function ForecastPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Forecast"
-        description="See where your balance is heading and test how future shifts or lates could change it."
+        title="Estimate"
+        description="See if you\u2019re on track to finish on time and test how extra shifts or lates could change your hours."
       />
 
       <Alert variant="info" className="flex items-start gap-2.5">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
-          Projections and scenario simulations are <strong>hypothetical estimates</strong> and never
-          alter your actual recorded balances.
+          These numbers are <strong>hypothetical estimates</strong> only and never change your
+          actual saved hours.
         </p>
       </Alert>
 
-      {error ? <Alert variant="destructive">{error.message}</Alert> : null}
+      {error ? <Alert variant="destructive">{toFriendlyError(error)}</Alert> : null}
 
       {isLoading ? (
         <section aria-label="Loading forecast" className="space-y-6">
@@ -235,78 +237,7 @@ export function ForecastPage() {
             </div>
           </section>
 
-          {/* Chart */}
-          <Card
-            role="region"
-            aria-labelledby="projection-chart-heading"
-            className="p-4 sm:p-6 space-y-4 min-w-0"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent-soft text-accent">
-                  <TrendingUp className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <h2
-                  id="projection-chart-heading"
-                  className="text-base font-semibold tracking-tight text-foreground"
-                >
-                  Projected Balance Trajectory
-                </h2>
-              </div>
-              <span className="text-xs text-muted-foreground">Remaining make-up hours</span>
-            </div>
-
-            <div className="h-64 w-full min-w-0">
-              <ResponsiveContainer
-                width="100%"
-                height="100%"
-                minWidth={0}
-                initialDimension={{ width: 480, height: 256 }}
-              >
-                <LineChart data={chartSeries} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
-                  <YAxis
-                    tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
-                    unit="h"
-                    allowDecimals
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border)',
-                      borderRadius: '0.625rem',
-                      boxShadow: 'var(--shadow-sm)',
-                      fontSize: '12px',
-                    }}
-                    formatter={(value) => [`${formatHours(Number(value ?? 0))}h`, undefined]}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line
-                    type="monotone"
-                    dataKey="projectedRemaining"
-                    name="Baseline Projection"
-                    stroke="var(--primary)"
-                    strokeWidth={2}
-                    dot={{ r: 3 }}
-                    activeDot={{ r: 5 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="simulatedRemaining"
-                    name="With Scenario"
-                    stroke="var(--accent)"
-                    strokeWidth={2}
-                    strokeDasharray="5 5"
-                    dot={{ r: 3 }}
-                    activeDot={{ r: 5 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-
-          {/* Interactive Scenario Simulator */}
+          {/* Interactive What-If Planner */}
           <Card
             role="region"
             aria-labelledby="scenario-simulator-heading"
@@ -319,13 +250,13 @@ export function ForecastPage() {
                     id="scenario-simulator-heading"
                     className="text-base font-semibold tracking-tight text-foreground"
                   >
-                    Scenario Simulator
+                    What-If Planner
                   </h2>
-                  <Badge variant="outline">Hypothetical</Badge>
+                  <Badge variant="outline">Estimate only</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Test how extra lates, absences, overtime shifts, or make-up duties would change
-                  your balance.
+                  Try adding future lates, absences, extra duty, or make-up hours to see how your
+                  total changes.
                 </p>
               </div>
 
@@ -339,18 +270,18 @@ export function ForecastPage() {
 
             {scenario.unconfirmedLateMultiplier || scenario.unconfirmedAbsenceMultiplier ? (
               <Alert variant="warning">
-                Some policy multipliers (
+                Some hour rules (
                 {[
                   scenario.unconfirmedLateMultiplier ? 'Late > 10m' : null,
                   scenario.unconfirmedAbsenceMultiplier ? 'Unexcused Absence' : null,
                 ]
                   .filter(Boolean)
                   .join(', ')}
-                ) are unconfirmed.{' '}
+                ) aren&apos;t set yet.{' '}
                 <Link to="/settings" className="font-medium underline underline-offset-4">
-                  Configure in Settings
+                  Set them in Settings
                 </Link>{' '}
-                to simulate those categories.
+                to include them here.
               </Alert>
             ) : null}
 
@@ -360,7 +291,7 @@ export function ForecastPage() {
                   Additional lates (
                   {effectivePolicy.rules.LATE_10M.multiplierHours !== null
                     ? `${formatHours(effectivePolicy.rules.LATE_10M.multiplierHours)}h each`
-                    : 'Unconfirmed'}
+                    : 'Not set'}
                   )
                 </Label>
                 <Input
@@ -380,7 +311,7 @@ export function ForecastPage() {
                   Additional absences (
                   {effectivePolicy.rules.UEA.multiplierHours !== null
                     ? `${formatHours(effectivePolicy.rules.UEA.multiplierHours)}h each`
-                    : 'Unconfirmed'}
+                    : 'Not set'}
                   )
                 </Label>
                 <Input
@@ -435,7 +366,7 @@ export function ForecastPage() {
               </div>
               <div className="space-y-0.5">
                 <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Simulated Remaining (Hypothetical)
+                  Estimated After Plan
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -452,7 +383,7 @@ export function ForecastPage() {
                   ) : null}
                   {scenario.simulatedSurplusCredits > 0 ? (
                     <Badge variant="success">
-                      +{formatHours(scenario.simulatedSurplusCredits)}h surplus
+                      +{formatHours(scenario.simulatedSurplusCredits)}h extra
                     </Badge>
                   ) : null}
                 </div>
@@ -460,55 +391,127 @@ export function ForecastPage() {
             </div>
           </Card>
 
-          {/* Transparent Forecast Assumptions */}
-          <Card
-            variant="subtle"
-            role="region"
-            aria-labelledby="forecast-assumptions-heading"
-            className="p-5 space-y-3"
+          {/* Progressive Disclosure: Trajectory Chart & Historical Assumptions */}
+          <Disclosure
+            title="Show chart & calculation details"
+            subtitle="See your projected balance graph and the weekly averages behind these estimates."
+            contentClassName="space-y-4 bg-surface"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="forecast-assumptions-heading"
-                className="text-sm font-semibold text-foreground"
-              >
-                How these estimates work
-              </h2>
-              <Badge variant="outline">Confidence: {rates.dataConfidence}</Badge>
+            <div className="space-y-3 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent-soft text-accent">
+                    <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h2
+                    id="projection-chart-heading"
+                    className="text-sm font-semibold tracking-tight text-foreground"
+                  >
+                    Balance over time
+                  </h2>
+                </div>
+                <span className="text-xs text-muted-foreground">Hours still owed</span>
+              </div>
+
+              <div className="h-64 w-full min-w-0">
+                <ResponsiveContainer
+                  width="100%"
+                  height="100%"
+                  minWidth={0}
+                  initialDimension={{ width: 480, height: 256 }}
+                >
+                  <LineChart data={chartSeries} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
+                    <YAxis
+                      tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+                      unit="h"
+                      allowDecimals
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--border)',
+                        borderRadius: '0.625rem',
+                        boxShadow: 'var(--shadow-sm)',
+                        fontSize: '12px',
+                      }}
+                      formatter={(value) => [`${formatHours(Number(value ?? 0))}h`, undefined]}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px' }} />
+                    <Line
+                      type="monotone"
+                      dataKey="projectedRemaining"
+                      name="At current pace"
+                      stroke="var(--primary)"
+                      strokeWidth={2}
+                      dot={{ r: 3 }}
+                      activeDot={{ r: 5 }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="simulatedRemaining"
+                      name="With What-If plan"
+                      stroke="var(--accent)"
+                      strokeWidth={2}
+                      strokeDasharray="5 5"
+                      dot={{ r: 3 }}
+                      activeDot={{ r: 5 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </div>
 
-            {rates.dataConfidence === 'none' ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                No historical records logged yet. Projections stay flat until you record incidents,
-                overtime, or make-up duties.
-              </p>
-            ) : (
-              <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
-                <li>
-                  Based on <strong className="text-foreground">{rates.observedDays} day(s)</strong>{' '}
-                  of history since{' '}
-                  {rates.observationStartIso ? formatDisplayDate(rates.observationStartIso) : '—'}.
-                </li>
-                <li>
-                  Average new obligations:{' '}
-                  <strong className="text-foreground tabular-nums">
-                    {formatHours(rates.weeklyPenaltyRate)}h / week
-                  </strong>
-                  .
-                </li>
-                <li>
-                  Average credits earned (overtime + make-up):{' '}
-                  <strong className="text-foreground tabular-nums">
-                    {formatHours(rates.weeklyCreditRate)}h / week
-                  </strong>
-                  .
-                </li>
-                <li>
-                  Method: straight-line estimate from your recent daily averages.
-                </li>
-              </ul>
-            )}
-          </Card>
+            <div className="rounded-lg border border-border bg-surface-subtle p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="forecast-assumptions-heading"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  How these estimates work
+                </h3>
+                <Badge variant="outline">
+                  {rates.dataConfidence === 'none'
+                    ? 'Not enough history yet'
+                    : rates.dataConfidence === 'low'
+                      ? 'Early estimate'
+                      : rates.dataConfidence === 'moderate'
+                        ? 'Moderate history'
+                        : 'Strong history'}
+                </Badge>
+              </div>
+
+              {rates.dataConfidence === 'none' ? (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  No entries logged yet. Estimates stay flat until you record lates, absences, extra
+                  duty, or make-up sessions.
+                </p>
+              ) : (
+                <ul className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+                  <li>
+                    Based on <strong className="text-foreground">{rates.observedDays} day(s)</strong>{' '}
+                    of history since{' '}
+                    {rates.observationStartIso ? formatDisplayDate(rates.observationStartIso) : '—'}.
+                  </li>
+                  <li>
+                    Average new hours owed:{' '}
+                    <strong className="text-foreground tabular-nums">
+                      {formatHours(rates.weeklyPenaltyRate)}h / week
+                    </strong>
+                    .
+                  </li>
+                  <li>
+                    Average hours cleared (extra duty + make-up):{' '}
+                    <strong className="text-foreground tabular-nums">
+                      {formatHours(rates.weeklyCreditRate)}h / week
+                    </strong>
+                    .
+                  </li>
+                </ul>
+              )}
+            </div>
+          </Disclosure>
         </>
       )}
     </div>

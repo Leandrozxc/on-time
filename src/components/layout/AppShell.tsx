@@ -2,6 +2,7 @@ import { LogOut, Settings } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/layout/BrandMark';
 import {
+  LOG_SUB_ITEMS,
   PRIMARY_NAV_ITEMS,
   SECONDARY_NAV_ITEMS,
   SETTINGS_NAV_ITEM,
@@ -29,40 +30,55 @@ function getUserDisplay(fullName: unknown, email: string | null | undefined): {
   };
 }
 
-function SidebarNavLink({ item }: { item: NavItem }) {
+function isNavItemActive(item: NavItem, pathname: string): boolean {
+  if (item.matchPaths) {
+    return item.matchPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  }
+  if (item.to === '/') {
+    return pathname === '/';
+  }
+  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+}
+
+function SidebarNavLink({
+  item,
+  active,
+  compact = false,
+}: {
+  item: NavItem;
+  active: boolean;
+  compact?: boolean;
+}) {
   const Icon = item.icon;
   return (
     <NavLink
       to={item.to}
-      end={item.to === '/'}
-      className={({ isActive }) =>
-        cn(
-          'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-[background-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1',
-          isActive
-            ? 'bg-muted/90 font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)]'
-            : 'font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity duration-150 ease-[var(--ease-out)]',
-              isActive ? 'opacity-100' : 'opacity-0',
-            )}
-          />
-          <Icon
-            className={cn(
-              'h-4 w-4 shrink-0 transition-colors duration-150',
-              isActive ? 'text-accent' : 'text-muted-foreground group-hover:text-foreground',
-            )}
-            aria-hidden="true"
-          />
-          <span className="truncate">{item.label}</span>
-        </>
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group relative flex items-center gap-3 rounded-lg px-3 transition-[background-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1',
+        compact ? 'min-h-9 py-1.5 text-xs' : 'min-h-10 py-2 text-sm',
+        active
+          ? 'bg-muted/90 font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)]'
+          : 'font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground',
       )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute left-0 top-1/2 w-[3px] -translate-y-1/2 rounded-r-full bg-accent transition-opacity duration-150 ease-[var(--ease-out)]',
+          compact ? 'h-4' : 'h-5',
+          active ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+      <Icon
+        className={cn(
+          'shrink-0 transition-colors duration-150',
+          compact ? 'h-3.5 w-3.5' : 'h-4 w-4',
+          active ? 'text-accent' : 'text-muted-foreground group-hover:text-foreground',
+        )}
+        aria-hidden="true"
+      />
+      <span className="truncate">{item.label}</span>
     </NavLink>
   );
 }
@@ -97,11 +113,28 @@ export function AppShell() {
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Main navigation">
           <div className="space-y-1">
             <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
-              Workspace
+              Menu
             </p>
-            {PRIMARY_NAV_ITEMS.map((item) => (
-              <SidebarNavLink key={item.to} item={item} />
-            ))}
+            {PRIMARY_NAV_ITEMS.map((item) => {
+              const active = isNavItemActive(item, location.pathname);
+              return (
+                <div key={item.to} className="space-y-0.5">
+                  <SidebarNavLink item={item} active={active} />
+                  {item.matchPaths ? (
+                    <div className="ml-4 space-y-0.5 border-l border-border pl-2 pt-0.5">
+                      {LOG_SUB_ITEMS.map((sub) => (
+                        <SidebarNavLink
+                          key={sub.to}
+                          item={sub}
+                          active={location.pathname === sub.to}
+                          compact
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
 
           <div className="space-y-1 border-t border-border pt-4">
@@ -109,7 +142,11 @@ export function AppShell() {
               Account
             </p>
             {SECONDARY_NAV_ITEMS.map((item) => (
-              <SidebarNavLink key={item.to} item={item} />
+              <SidebarNavLink
+                key={item.to}
+                item={item}
+                active={isNavItemActive(item, location.pathname)}
+              />
             ))}
           </div>
         </nav>
@@ -188,46 +225,41 @@ export function AppShell() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur pb-safe md:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-4">
           {PRIMARY_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
+            const active = isNavItemActive(item, location.pathname);
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) =>
-                  cn(
-                    'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
-                    isActive
-                      ? 'font-semibold text-foreground'
-                      : 'font-medium text-muted-foreground hover:text-foreground',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'absolute inset-x-3 top-0 h-[2px] rounded-b-full bg-accent transition-opacity duration-150 ease-[var(--ease-out)]',
-                        isActive ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                    <span
-                      className={cn(
-                        'flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150 ease-[var(--ease-out)]',
-                        isActive ? 'bg-accent-soft text-accent' : 'bg-transparent',
-                      )}
-                    >
-                      <Icon
-                        className={cn('h-[18px] w-[18px]', isActive ? 'stroke-[2.2]' : 'stroke-[1.75]')}
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <span className="max-w-full truncate">{item.shortLabel}</span>
-                  </>
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                  active
+                    ? 'font-semibold text-foreground'
+                    : 'font-medium text-muted-foreground hover:text-foreground',
                 )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-x-4 top-0 h-[2px] rounded-b-full bg-accent transition-opacity duration-150 ease-[var(--ease-out)]',
+                    active ? 'opacity-100' : 'opacity-0',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ease-[var(--ease-out)]',
+                    active ? 'bg-accent-soft text-accent' : 'bg-transparent',
+                  )}
+                >
+                  <Icon
+                    className={cn('h-[18px] w-[18px]', active ? 'stroke-[2.2]' : 'stroke-[1.75]')}
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="max-w-full truncate">{item.shortLabel}</span>
               </NavLink>
             );
           })}

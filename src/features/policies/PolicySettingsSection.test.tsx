@@ -174,6 +174,7 @@ describe('PolicySettingsSection', () => {
 
     await screen.findByText('Preset: 4h');
 
+    await user.click(screen.getByRole('button', { name: /advanced: recalculate past records/i }));
     await user.click(screen.getByRole('button', { name: 'Recalculate Existing Incidents' }));
     expect(policyService.recalculateUserIncidents).not.toHaveBeenCalled();
 
@@ -255,6 +256,7 @@ describe('PolicySettingsSection', () => {
     renderSection();
 
     const eaInput = await screen.findByLabelText('Excused Absence (EA) custom hours');
+    await user.click(screen.getByRole('button', { name: /advanced: recalculate past records/i }));
     const recalcBtn = screen.getByRole('button', { name: 'Recalculate Existing Incidents' });
     expect(recalcBtn).toBeEnabled();
 
